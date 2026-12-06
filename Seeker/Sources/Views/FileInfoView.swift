@@ -1042,6 +1042,18 @@ struct FileInfoView: View {
 
         let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }
         let size = CGSize(width: 196, height: 196)
+        if ext == "flac" {
+            do {
+                if let cover = try await Self.flacCoverThumbnail(at: file.url, maxPixels: Int(size.width * scale)) {
+                    return NSImage(cgImage: cover, size: .zero)
+                }
+            } catch is CancellationError {
+                return nil
+            } catch {
+                NSLog("Seeker: FLAC preview unavailable: %@", error.localizedDescription)
+            }
+        }
+        guard !Task.isCancelled else { return nil }
         let request = QLThumbnailGenerator.Request(
             fileAt: file.url,
             size: size,
@@ -1054,6 +1066,19 @@ struct FileInfoView: View {
                 continuation.resume(returning: rep?.nsImage)
             }
         }
+    }
+
+    @concurrent
+    nonisolated static func flacCoverThumbnail(at url: URL, maxPixels: Int) async throws -> CGImage? {
+        try Task.checkCancellation()
+        guard let picture = try FlacFile.read(url).firstPicture,
+              let source = CGImageSourceCreateWithData(picture.data as CFData, nil) else { return nil }
+        try Task.checkCancellation()
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels
+        ] as CFDictionary)
     }
 
     // MARK: - Media Metadata

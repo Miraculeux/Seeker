@@ -114,6 +114,25 @@ final class MediaMetadataServiceTests: XCTestCase {
         XCTAssertEqual(output.coverMimeType, "image/jpeg")
     }
 
+    func testInfoPanelFLACPreviewUsesEmbeddedFrontCover() async throws {
+        let url = try fixture("flac")
+        let absent = try await FileInfoView.flacCoverThumbnail(at: url, maxPixels: 3)
+        XCTAssertNil(absent)
+
+        var file = try FlacFile.read(url)
+        var picture = FlacPicture(pictureType: 3, mimeType: "image/jpeg", description: "",
+                                  width: 4, height: 3, depth: 24, colors: 0,
+                                  data: try MetadataTestFixtures.imageData(type: .jpeg))
+        file.setFrontCover(picture)
+        picture.pictureType = 4
+        picture.data = Data([0])
+        file.blocks.insert(FlacBlock(isLast: false, type: FlacBlockType.picture, data: picture.encode()), at: 1)
+        try file.write()
+
+        let thumbnail = try await FileInfoView.flacCoverThumbnail(at: url, maxPixels: 3)
+        XCTAssertEqual(thumbnail?.width, 3)
+    }
+
     func testFLACRoutingWritesVendorCustomTagsAndCoverDimensions() async throws {
         let url = try fixture("flac")
         var input = metadata

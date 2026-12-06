@@ -26,6 +26,7 @@ A native dual-pane file manager for macOS, built with SwiftUI.
 - Trash browsing and Put Back: Seeker remembers original locations for items it trashes; other items require a restore folder.
 - ZIP compression and extraction of ZIP, CPGZ and CPIO archives.
 - Quick Look, Auto Preview, file information, sharing and Open Terminal Here.
+  The Info panel shows embedded FLAC cover art when available, otherwise it uses the usual Quick Look preview.
 - **Video Summary:** select a supported video and click the film-stack
   toolbar icon, or right-click it and choose **Generate Video Summary**. A
   standalone window automatically generates up to 16 timestamped representative

@@ -133,10 +133,13 @@ struct FlacFile {
 
     /// Returns the first front-cover (or any) PICTURE block, decoded.
     var firstPicture: FlacPicture? {
+        var fallback: FlacPicture?
         for b in blocks where b.type == FlacBlockType.picture {
-            if let pic = try? FlacPicture.decode(b.data) { return pic }
+            guard let pic = try? FlacPicture.decode(b.data) else { continue }
+            if pic.pictureType == 3 { return pic }
+            if fallback == nil { fallback = pic }
         }
-        return nil
+        return fallback
     }
 
     mutating func setFrontCover(_ picture: FlacPicture?) {
