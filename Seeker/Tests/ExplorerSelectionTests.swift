@@ -122,6 +122,38 @@ final class ExplorerSelectionTests: XCTestCase {
         XCTAssertFalse(model.canGoForward)
     }
 
+    func testHistoryNavigationClearsInspectedSelectionInBothDirections() throws {
+        let first = try Fixture()
+        defer { first.remove() }
+        let second = try Fixture()
+        defer { second.remove() }
+        let model = first.model()
+        defer { model.cancelLoading() }
+
+        model.navigateTo(second.root)
+        model.files = second.items
+        model.handleFileClick(second.items[0], command: false, shift: false)
+        XCTAssertEqual(model.selectedFile, second.items[0])
+
+        model.goBack()
+        XCTAssertEqual(model.currentURL, first.root)
+        XCTAssertTrue(model.selectedFileIDs.isEmpty)
+        XCTAssertNil(model.selectedFile)
+        XCTAssertNil(model.selectionAnchor)
+
+        model.files = first.items
+        model.handleFileClick(first.items[0], command: false, shift: false)
+        model.handleFileClick(first.items[1], command: true, shift: false)
+        XCTAssertEqual(model.selectedFiles.count, 2)
+
+        model.goForward()
+        XCTAssertEqual(model.currentURL, second.root)
+        XCTAssertTrue(model.selectedFileIDs.isEmpty)
+        XCTAssertNil(model.selectedFile)
+        XCTAssertNil(model.selectionAnchor)
+        XCTAssertEqual(model.pathHistory, [first.root, second.root])
+    }
+
     func testNavigationClearsSelectionFilterAndTreeExpansion() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

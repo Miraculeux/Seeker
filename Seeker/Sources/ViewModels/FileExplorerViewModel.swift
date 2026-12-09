@@ -355,8 +355,18 @@ class FileExplorerViewModel: Identifiable {
     // MARK: - Navigation
 
     func navigateTo(_ url: URL) {
+        if currentURL != url || pathHistory.isEmpty {
+            if historyIndex < pathHistory.count - 1 {
+                pathHistory = Array(pathHistory.prefix(historyIndex + 1))
+            }
+            pathHistory.append(url)
+            historyIndex = pathHistory.count - 1
+        }
+        openLocation(url)
+    }
+
+    private func openLocation(_ url: URL) {
         cancelLoading()
-        let isSameURL = (currentURL == url)
         currentURL = url
         searchText = ""
         isSearching = false
@@ -375,15 +385,6 @@ class FileExplorerViewModel: Identifiable {
         // hidden files) BEFORE loadFiles() so its enumeration sorts with
         // the restored order in one pass rather than re-sorting after.
         applySavedViewState(for: url)
-
-        // Manage history (skip duplicate if navigating to same URL)
-        if !isSameURL || pathHistory.isEmpty {
-            if historyIndex < pathHistory.count - 1 {
-                pathHistory = Array(pathHistory.prefix(historyIndex + 1))
-            }
-            pathHistory.append(url)
-            historyIndex = pathHistory.count - 1
-        }
 
         loadFiles()
 
@@ -1019,15 +1020,13 @@ class FileExplorerViewModel: Identifiable {
     func goBack() {
         guard historyIndex > 0 else { return }
         historyIndex -= 1
-        currentURL = pathHistory[historyIndex]
-        loadFiles()
+        openLocation(pathHistory[historyIndex])
     }
 
     func goForward() {
         guard historyIndex < pathHistory.count - 1 else { return }
         historyIndex += 1
-        currentURL = pathHistory[historyIndex]
-        loadFiles()
+        openLocation(pathHistory[historyIndex])
     }
 
     func goUp() {
