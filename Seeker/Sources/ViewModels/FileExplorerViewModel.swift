@@ -248,9 +248,7 @@ class FileExplorerViewModel: Identifiable {
             // before hopping into the MainActor isolation context.
             let affectedDir = notification.userInfo?[Self.affectedDirKey] as? URL
             MainActor.assumeIsolated {
-                // Skip the reload if we know which directory changed and
-                // it's not the one this tab is viewing. Cuts cross-tab
-                // fan-out from O(tabs) to O(tabs viewing same dir).
+                // A tab also displays the contents of expanded directories.
                 if let dir = affectedDir {
                     // Compare by path (not URL) so a trailing-slash
                     // mismatch doesn't defeat the check: source dirs are
@@ -260,7 +258,13 @@ class FileExplorerViewModel: Identifiable {
                     // slash, so URL equality would wrongly differ.
                     let here = self._standardizedCurrentURL.path
                     let changed = dir.standardizedFileURL.path
-                    if here != changed && !TrashDiagnostics.isTrashLocation(self.currentURL) { return }
+                    if here != changed && !TrashDiagnostics.isTrashLocation(self.currentURL) {
+                        let id = URL(fileURLWithPath: changed, isDirectory: true).absoluteString
+                        guard self.expandedDirectoryIDs.contains(id) else {
+                            self.invalidateChildListing(id)
+                            return
+                        }
+                    }
                 }
                 if TrashDiagnostics.isTrashLocation(self.currentURL) {
                     TrashCache.shared.invalidate()
@@ -471,7 +475,7 @@ class FileExplorerViewModel: Identifiable {
                 guard !Task.isCancelled, self.currentLoadToken == token else { return }
                 self.allFiles = sorted
                 self.listingRevision &+= 1
-                self.rebuildVisibleFiles()
+                self.rebuildVisibleFiles(afterReload: true)
                 self.applyPendingSelection()
                 self.loadTask = nil
                 self.refreshExpandedChildren()
@@ -694,7 +698,17 @@ class FileExplorerViewModel: Identifiable {
                 selectionAnchor = file
             }
         }
+        // A pending refresh skips collapsed folders, so don't reuse their old listing.
+        if loadTask != nil || expandedRefreshTask != nil {
+            invalidateChildListing(file.id)
+        }
         rebuildVisibleFiles()
+    }
+
+    private func invalidateChildListing(_ id: FileItem.ID) {
+        if childrenByParentID.removeValue(forKey: id) != nil {
+            listingRevision &+= 1
+        }
     }
 
     /// Off-actor enumeration of `file`'s direct children. Updates the
@@ -766,7 +780,7 @@ class FileExplorerViewModel: Identifiable {
                         self.childrenByParentID[id] = items
                     }
                     self.listingRevision &+= 1
-                    self.rebuildVisibleFiles()
+                    self.rebuildVisibleFiles(afterReload: true)
                     self.expandedRefreshTask = nil
                     break
                 }
@@ -806,7 +820,7 @@ class FileExplorerViewModel: Identifiable {
     /// are flattened depth-first; in icon / column view only the
     /// top-level filtered listing is exposed so tree state is
     /// transparent when the user is not in the list view.
-    private func rebuildVisibleFiles() {
+    private func rebuildVisibleFiles(afterReload: Bool = false) {
         var out: [FileItem] = []
         var depths: [FileItem.ID: Int] = [:]
         var seen: Set<FileItem.ID> = []
@@ -838,6 +852,14 @@ class FileExplorerViewModel: Identifiable {
             }
         }
         walk(allFiles, 0)
+        if afterReload {
+            // Only prune previously displayed rows; column selections can live outside this listing.
+            let removed = selectedFileIDs.filter { fileIndex[$0] != nil && !seen.contains($0) }
+            if !removed.isEmpty { selectedFileIDs.subtract(removed) }
+            if let anchor = selectionAnchor, fileIndex[anchor.id] != nil, !seen.contains(anchor.id) {
+                selectionAnchor = nil
+            }
+        }
         rowDepthByID = depths
         files = out
     }

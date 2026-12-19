@@ -615,6 +615,54 @@ final class FileOperationWorkflowTests: XCTestCase {
         XCTAssertFalse(fixture.exists("output/second"))
     }
 
+    func testPasteMovingRefreshesSourceAndExpandedParent() async throws {
+        let fixture = try WorkflowFixture()
+        defer { fixture.cleanup() }
+        try fixture.write("source/nested/report.txt", "report")
+        try fixture.write("source/nested/keep.txt", "keep")
+        let parent = FileExplorerViewModel(url: fixture.url("source"))
+        let source = FileExplorerViewModel(url: fixture.url("source/nested"))
+        let destination = FileExplorerViewModel(url: try fixture.directory("destination"))
+        let clipboard = FileExplorerViewModel.clipboard
+        let cut = FileExplorerViewModel.clipboardIsCut
+        defer {
+            FileExplorerViewModel.clipboard = clipboard
+            FileExplorerViewModel.clipboardIsCut = cut
+            for model in [parent, source, destination] { model.cancelLoading() }
+        }
+        parent.viewMode = .list
+        try await waitForWorkflow { parent.files.count == 1 && source.files.count == 2 }
+        let folder = try XCTUnwrap(parent.files.first)
+        parent.expandDirectory(folder)
+        try await waitForWorkflow { parent.files.count == 3 }
+        let item = try XCTUnwrap(parent.files.first { $0.name == "report.txt" })
+        let keep = try XCTUnwrap(parent.files.first { $0.name == "keep.txt" })
+        parent.selectedFileIDs = [item.id, keep.id]
+        parent.selectionAnchor = item
+        source.selectedFileIDs = [item.id]
+        source.selectionAnchor = item
+        FileExplorerViewModel.clipboard = [item.url]
+        FileExplorerViewModel.clipboardIsCut = false
+
+        destination.pasteMoving()
+
+        try await waitForWorkflow { destination.files.count == 1 && source.files == [keep] }
+        XCTAssertEqual(try fixture.contents("destination/report.txt"), "report")
+        XCTAssertFalse(fixture.exists("source/nested/report.txt"))
+        try await waitForWorkflow { !parent.files.contains(item) }
+        XCTAssertTrue(parent.isExpanded(folder))
+        XCTAssertEqual(parent.selectedFileIDs, [keep.id])
+        XCTAssertNil(parent.selectionAnchor)
+        XCTAssertTrue(source.selectedFileIDs.isEmpty)
+        XCTAssertNil(source.selectionAnchor)
+
+        parent.collapseDirectory(folder)
+        destination.undo()
+        try await waitForWorkflow { source.files.contains(item) }
+        parent.expandDirectory(folder)
+        try await waitForWorkflow { parent.files.contains(item) }
+    }
+
     func testMoveSelectionRecordsUndoAndUndoRestoresNestedTree() async throws {
         let fixture = try WorkflowFixture()
         defer { fixture.cleanup() }
