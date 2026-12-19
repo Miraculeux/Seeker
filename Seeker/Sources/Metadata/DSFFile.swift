@@ -45,7 +45,7 @@ struct DSFFile {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
 
-        let fileSize = (try? handle.seekToEnd()) ?? 0
+        let fileSize = try handle.seekToEnd()
         try handle.seek(toOffset: 0)
 
         // 28-byte DSD chunk + 52-byte fmt chunk = 80 bytes total.
@@ -82,21 +82,19 @@ struct DSFFile {
             }
         }
 
-        guard metaPtr > 0, metaPtr < fileSize else {
+        guard metaPtr != 0, metaPtr != fileSize else {
             return DSFFile(url: url, id3Tag: nil, techInfo: tech)
         }
-        try handle.seek(toOffset: metaPtr)
-        let blob = handle.readData(ofLength: Int(fileSize - metaPtr))
+        guard metaPtr >= 28, metaPtr < fileSize else { throw DSFError.truncated }
+        let blob = try ID3v2File.readTag(handle, at: metaPtr, available: fileSize - metaPtr)
         return DSFFile(url: url, id3Tag: blob, techInfo: tech)
     }
 
     /// Decode embedded ID3v2 tag (if any) into Vorbis-style entries + cover.
-    func decoded() -> (entries: [(key: String, value: String)],
+    func decoded() throws -> (entries: [(key: String, value: String)],
                        cover: (data: Data, mime: String)?) {
-        guard let blob = id3Tag,
-              let parsed = try? ID3v2File.parse(blob, url: url)
-        else { return ([], nil) }
-        return parsed.decoded()
+        guard let id3Tag else { return ([], nil) }
+        return try ID3v2File.parse(id3Tag, url: url, includeBody: false).decoded()
     }
 
     // MARK: - Write
@@ -110,13 +108,16 @@ struct DSFFile {
             var header = try MediaFileIO.read(input, at: 0, count: 28)
             guard header.starts(with: [0x44, 0x53, 0x44, 0x20]) else { throw DSFError.notDSF }
             let oldMetaPtr = leU64(header, 20)
-            let bodyEnd = (oldMetaPtr > 0 && oldMetaPtr <= size) ? oldMetaPtr : size
-            guard bodyEnd >= 28 else { throw DSFError.truncated }
-            header.replaceSubrange(12..<20, with: leU64Bytes(bodyEnd + UInt64(id3.count)))
+            let bodyEnd = oldMetaPtr == 0 ? size : oldMetaPtr
+            guard bodyEnd >= 28, bodyEnd <= size else { throw DSFError.truncated }
+            let oldLength = bodyEnd == size ? 0 : try ID3v2File.embeddedTagLength(
+                input, at: bodyEnd, available: size - bodyEnd)
+            header.replaceSubrange(12..<20, with: leU64Bytes(size - oldLength + UInt64(id3.count)))
             header.replaceSubrange(20..<28, with: leU64Bytes(bodyEnd))
             try output.write(contentsOf: header)
             try MediaFileIO.copy(input, to: output, range: 28..<bodyEnd)
             try output.write(contentsOf: id3)
+            try MediaFileIO.copy(input, to: output, range: (bodyEnd + oldLength)..<size)
         }
     }
 

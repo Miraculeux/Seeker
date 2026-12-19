@@ -20,7 +20,8 @@ struct MediaMetadataEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var meta = MediaMetadata()
-    @State private var original = MediaMetadata()
+    @State private var loaded = false
+    @State private var loading = false
 
     // Batch-mode fields (only used when targets.count > 1).
     @State private var batchFields: [String: String] = [:]
@@ -53,6 +54,7 @@ struct MediaMetadataEditorSheet: View {
                         batchForm
                     } else {
                         singleEditor
+                            .disabled(!loaded || saving || isReadOnly)
                     }
                 }
                 .padding(18)
@@ -99,13 +101,13 @@ struct MediaMetadataEditorSheet: View {
             }
             Spacer()
             Button("Revert") { load() }
-                .disabled(saving || isReadOnly)
+                .disabled(saving || loading || isReadOnly)
             Button(isReadOnly ? "Close" : "Cancel") { close() }
                 .keyboardShortcut(.cancelAction)
             if !isReadOnly {
                 Button(isBatch ? "Apply to \(targets.count)" : "Save") { save() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(saving)
+                    .disabled(saving || (!isBatch && !loaded))
             }
         }
         .padding(12)
@@ -284,15 +286,16 @@ struct MediaMetadataEditorSheet: View {
             return
         }
         guard let url = firstTarget else { return }
+        loading = true
+        loaded = false
         Task {
+            defer { loading = false }
             do {
                 let m = try await MediaMetadataService.read(url)
                 meta = m
-                original = m
+                loaded = true
             } catch {
                 errorMessage = "Failed to read tags: \(error.localizedDescription)"
-                meta = MediaMetadata()
-                original = MediaMetadata()
             }
         }
     }
@@ -339,7 +342,7 @@ struct MediaMetadataEditorSheet: View {
             var failures: [String] = []
             for url in urls {
                 do {
-                    var current = (try? await MediaMetadataService.read(url)) ?? MediaMetadata()
+                    var current = try await MediaMetadataService.read(url)
                     for (key, value) in edits {
                         if let idx = current.tags.firstIndex(where: {
                             $0.key.caseInsensitiveCompare(key) == .orderedSame

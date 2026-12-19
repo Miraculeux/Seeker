@@ -55,6 +55,7 @@ struct DFFFile {
         tech.codec = "DSD"
         tech.isDSD = true
         var dsdDataSize: UInt64 = 0
+        var budget = MediaFileIO.MetadataBudget()
 
         while p + 12 <= fileSize {
             let header = try MediaFileIO.read(input, at: p, count: 12)
@@ -65,13 +66,13 @@ struct DFFFile {
             let payloadEnd = payloadStart + size
             switch id {
             case "ID3 ":
-                id3 = try MediaFileIO.read(input, at: payloadStart, count: Int(size))
+                id3 = try ID3v2File.readTag(input, at: payloadStart, available: size)
             case "PROP":
-                let props = try MediaFileIO.read(input, at: payloadStart, count: Int(size))
+                let props = try budget.read(input, at: payloadStart, count: size)
                 if props.count >= 4,
                    String(data: props.prefix(4),
                           encoding: .ascii) == "SND " {
-                    parseSND(props, start: 4, end: props.count, into: &tech)
+                    try parseSND(props, start: 4, end: props.count, into: &tech)
                 }
             case "DSD ":
                 dsdDataSize = UInt64(size)
@@ -93,13 +94,14 @@ struct DFFFile {
 
     /// Parse FS / CHNL sub-chunks of the PROP/SND property list.
     private static func parseSND(_ data: Data, start: Int, end: Int,
-                                 into tech: inout MediaTechnicalInfo) {
+                                 into tech: inout MediaTechnicalInfo) throws {
         var q = start
         while q + 12 <= end {
             let id = String(data: data.subdata(in: q..<q+4), encoding: .ascii) ?? ""
-            let size = Int(beU64(data, q + 4))
+            let size = beU64(data, q + 4)
             let pStart = q + 12
-            let pEnd = min(pStart + size, end)
+            guard size <= UInt64(end - pStart) else { throw DFFError.truncated }
+            let pEnd = pStart + Int(size)
             switch id {
             case "FS  ":
                 if pEnd - pStart >= 4 {
@@ -114,17 +116,15 @@ struct DFFFile {
                 }
             default: break
             }
-            q = pEnd + (size & 1)
+            q = pEnd + Int(size & 1)
         }
     }
 
     /// Decode the embedded ID3v2 tag (if any) into Vorbis-style entries.
-    func decoded() -> (entries: [(key: String, value: String)],
+    func decoded() throws -> (entries: [(key: String, value: String)],
                        cover: (data: Data, mime: String)?) {
-        guard let id3 = id3Chunk,
-              let parsed = try? ID3v2File.parse(id3, url: url)
-        else { return ([], nil) }
-        return parsed.decoded()
+        guard let id3Chunk else { return ([], nil) }
+        return try ID3v2File.parse(id3Chunk, url: url, includeBody: false).decoded()
     }
 
     // MARK: - Write

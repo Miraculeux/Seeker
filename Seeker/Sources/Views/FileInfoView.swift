@@ -485,8 +485,10 @@ struct FileInfoView: View {
             }
             if Task.isCancelled { return }
 
-            async let preview = loadPreview(for: file)
-            async let media = mediaMetadata(for: file)
+            let ogg = await Self.readOggIfNeeded(file)
+            if Task.isCancelled { return }
+            async let preview = loadPreview(for: file, cover: ogg?.metadata.coverArt)
+            async let media = mediaMetadata(for: file, ogg: ogg)
             // Image EXIF is read off-main: `CGImageSourceCreateWithURL`
             // touches the disk and on RAW/HEIC can take 50–500ms.
             async let imeta: ImageMetadata? = Task.detached(priority: .utility) {
@@ -1034,7 +1036,20 @@ struct FileInfoView: View {
         "mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "ogg", "wma", "opus", "alac"
     ]
 
-    private func loadPreview(for file: FileItem) async -> NSImage? {
+    @concurrent
+    private nonisolated static func readOggIfNeeded(_ file: FileItem) async -> OggFile? {
+        guard !file.isDirectory, ["ogg", "opus"].contains(file.url.pathExtension.lowercased()) else { return nil }
+        do {
+            return try OggFile.read(file.url)
+        } catch is CancellationError {
+            return nil
+        } catch {
+            NSLog("Seeker: Ogg metadata unavailable: %@", error.localizedDescription)
+            return nil
+        }
+    }
+
+    private func loadPreview(for file: FileItem, cover: Data?) async -> NSImage? {
         guard !file.isDirectory else { return nil }
         let ext = file.url.pathExtension.lowercased()
         guard Self.previewableImageExts.contains(ext)
@@ -1042,15 +1057,21 @@ struct FileInfoView: View {
 
         let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }
         let size = CGSize(width: 196, height: 196)
-        if ext == "flac" {
+        if ext == "flac" || cover != nil {
             do {
-                if let cover = try await Self.flacCoverThumbnail(at: file.url, maxPixels: Int(size.width * scale)) {
-                    return NSImage(cgImage: cover, size: .zero)
+                let pixels = Int(size.width * scale)
+                let thumbnail = if let cover {
+                    try await Self.coverThumbnail(cover, maxPixels: pixels)
+                } else {
+                    try await Self.flacCoverThumbnail(at: file.url, maxPixels: pixels)
+                }
+                if let thumbnail {
+                    return NSImage(cgImage: thumbnail, size: .zero)
                 }
             } catch is CancellationError {
                 return nil
             } catch {
-                NSLog("Seeker: FLAC preview unavailable: %@", error.localizedDescription)
+                NSLog("Seeker: Cover preview unavailable: %@", error.localizedDescription)
             }
         }
         guard !Task.isCancelled else { return nil }
@@ -1071,8 +1092,13 @@ struct FileInfoView: View {
     @concurrent
     nonisolated static func flacCoverThumbnail(at url: URL, maxPixels: Int) async throws -> CGImage? {
         try Task.checkCancellation()
-        guard let picture = try FlacFile.read(url).firstPicture,
-              let source = CGImageSourceCreateWithData(picture.data as CFData, nil) else { return nil }
+        guard let picture = try FlacFile.read(url).firstPicture else { return nil }
+        return try await coverThumbnail(picture.data, maxPixels: maxPixels)
+    }
+
+    @concurrent
+    nonisolated static func coverThumbnail(_ data: Data, maxPixels: Int) async throws -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         try Task.checkCancellation()
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -1083,7 +1109,7 @@ struct FileInfoView: View {
 
     // MARK: - Media Metadata
 
-    private struct MediaInfo {
+    struct MediaInfo {
         var duration: String?
         // Video
         var videoCodec: String?
@@ -1101,14 +1127,21 @@ struct FileInfoView: View {
         var album: String?
         var genre: String?
         var year: String?
+
+        var hasTags: Bool {
+            title != nil || artist != nil || album != nil || genre != nil || year != nil
+        }
     }
 
-    private func mediaMetadata(for file: FileItem) async -> MediaInfo? {
+    private func mediaMetadata(for file: FileItem, ogg: OggFile?) async -> MediaInfo? {
         guard !file.isDirectory else { return nil }
+        if let ogg {
+            return Self.nativeMediaInfo(tech: ogg.techInfo, metadata: ogg.metadata)
+        }
         let ext = file.url.pathExtension.lowercased()
         let mediaExts = [
             "mp4", "mov", "m4v", "avi", "mkv", "mka", "webm", "wmv", "flv", "ts", "mpg", "mpeg",
-            "mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "ogg", "wma", "opus", "alac",
+            "mp3", "m4a", "m4b", "aac", "flac", "wav", "aiff", "aif", "aifc", "ogg", "wma", "opus", "alac",
             "dsf", "dff"
         ]
         guard mediaExts.contains(ext) else { return nil }
@@ -1126,17 +1159,7 @@ struct FileInfoView: View {
 
         // Duration
         if let cmDuration = try? await asset.load(.duration) {
-            let dur = CMTimeGetSeconds(cmDuration)
-            if dur.isFinite && dur > 0 {
-                let h = Int(dur) / 3600
-                let m = (Int(dur) % 3600) / 60
-                let s = Int(dur) % 60
-                if h > 0 {
-                    meta.duration = String(format: "%d:%02d:%02d", h, m, s)
-                } else {
-                    meta.duration = String(format: "%d:%02d", m, s)
-                }
-            }
+            meta.duration = Self.mediaDuration(CMTimeGetSeconds(cmDuration))
         }
 
         // Video tracks
@@ -1146,18 +1169,17 @@ struct FileInfoView: View {
             let transform = try? await vt.load(.preferredTransform)
             if let size, let transform {
                 let transformed = size.applying(transform)
-                let w = Int(abs(transformed.width))
-                let h = Int(abs(transformed.height))
-                if w > 0 && h > 0 {
+                if let w = Int(exactly: abs(transformed.width).rounded(.towardZero)),
+                   let h = Int(exactly: abs(transformed.height).rounded(.towardZero)), w > 0, h > 0 {
                     meta.resolution = "\(w) × \(h)"
                 }
             }
 
-            if let rate = try? await vt.load(.nominalFrameRate), rate > 0 {
+            if let rate = try? await vt.load(.nominalFrameRate), rate.isFinite, rate > 0 {
                 meta.frameRate = String(format: "%.2f fps", rate)
             }
 
-            if let dataRate = try? await vt.load(.estimatedDataRate), dataRate > 0 {
+            if let dataRate = try? await vt.load(.estimatedDataRate), dataRate.isFinite, dataRate > 0 {
                 let mbps = dataRate / 1_000_000
                 if mbps >= 1 {
                     meta.videoBitrate = String(format: "%.1f Mbps", mbps)
@@ -1178,7 +1200,7 @@ struct FileInfoView: View {
         // Audio tracks
         let audioTracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
         if let at = audioTracks.first {
-            if let dataRate = try? await at.load(.estimatedDataRate), dataRate > 0 {
+            if let dataRate = try? await at.load(.estimatedDataRate), dataRate.isFinite, dataRate > 0 {
                 meta.audioBitrate = String(format: "%.0f kbps", dataRate / 1000)
             }
 
@@ -1188,7 +1210,7 @@ struct FileInfoView: View {
                     meta.audioCodec = fourCCToString(codec)
 
                     if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
-                        if asbd.mSampleRate > 0 {
+                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
                             let khz = asbd.mSampleRate / 1000
                             meta.sampleRate = String(format: "%.1f kHz", khz)
                         }
@@ -1211,12 +1233,13 @@ struct FileInfoView: View {
         let commonMetadata = (try? await asset.load(.commonMetadata)) ?? []
         for item in commonMetadata {
             guard let key = item.commonKey else { continue }
-            let val = try? await item.load(.stringValue)
+            guard let val = try? await item.load(.stringValue), !val.isEmpty else { continue }
             switch key {
-            case .commonKeyTitle: meta.title = val
-            case .commonKeyArtist: meta.artist = val
-            case .commonKeyAlbumName: meta.album = val
-            case .commonKeyCreationDate: meta.year = val
+            case .commonKeyTitle: meta.title = meta.title ?? val
+            case .commonKeyArtist: meta.artist = meta.artist ?? val
+            case .commonKeyAlbumName: meta.album = meta.album ?? val
+            case .commonKeyCreationDate: meta.year = meta.year ?? val
+            case .commonKeyType: meta.genre = meta.genre ?? val
             default: break
             }
         }
@@ -1224,8 +1247,8 @@ struct FileInfoView: View {
         // Genre from iTunes metadata
         let itunesMetadata = (try? await asset.load(.metadata)) ?? []
         let filtered = AVMetadataItem.metadataItems(from: itunesMetadata, filteredByIdentifier: .iTunesMetadataUserGenre)
-        if let genreItem = filtered.first {
-            meta.genre = try? await genreItem.load(.stringValue)
+        if let genreItem = filtered.first, let genre = try? await genreItem.load(.stringValue), !genre.isEmpty {
+            meta.genre = genre
         }
 
         return meta
@@ -1266,13 +1289,20 @@ struct FileInfoView: View {
     /// can't open (DSF, DFF). Uses `TechnicalInfoService` so we report the
     /// correct DSD rate, channel count, and bit depth.
     private func nativeMediaInfo(for url: URL, ext: String) async -> MediaInfo? {
-        let result = try? await BackgroundWork.run(priority: .utility) {
-            Self.readNativeMediaInfo(for: url, ext: ext)
+        do {
+            let result = try await BackgroundWork.run(priority: .utility) {
+                try Self.readNativeMediaInfo(for: url, ext: ext)
+            }
+            return Task.isCancelled ? nil : result
+        } catch is CancellationError {
+            return nil
+        } catch {
+            NSLog("Seeker: DSD metadata unavailable: %@", error.localizedDescription)
+            return nil
         }
-        return Task.isCancelled ? nil : result
     }
 
-    private nonisolated static func readNativeMediaInfo(for url: URL, ext: String) -> MediaInfo? {
+    private nonisolated static func readNativeMediaInfo(for url: URL, ext: String) throws -> MediaInfo? {
         guard !Task.isCancelled else { return nil }
         let fileSize = (try? FileManager.default
             .attributesOfItem(atPath: url.path)[.size] as? Int64) ?? nil
@@ -1280,35 +1310,40 @@ struct FileInfoView: View {
         let entries: [(key: String, value: String)]
         switch ext {
         case "dsf":
-            guard let file = try? DSFFile.read(url) else { return nil }
+            let file = try DSFFile.read(url)
             tech = TechnicalInfoService.finalize(
                 TechnicalInfoService.from(dsf: file, fileSize: fileSize))
             guard !Task.isCancelled else { return nil }
-            entries = file.decoded().entries
+            entries = try file.decoded().entries
         case "dff":
-            guard let file = try? DFFFile.read(url) else { return nil }
+            let file = try DFFFile.read(url)
             tech = TechnicalInfoService.finalize(
                 TechnicalInfoService.from(dff: file, fileSize: fileSize))
             guard !Task.isCancelled else { return nil }
-            entries = file.decoded().entries
+            entries = try file.decoded().entries
         default:
             return nil
         }
 
+        let metadata = MediaMetadata(tags: entries.map { .init(key: $0.key, value: $0.value) })
+        return nativeMediaInfo(tech: tech, metadata: metadata)
+    }
+
+    private nonisolated static func mediaDuration(_ seconds: Double) -> String? {
+        guard seconds > 0, let total = Int(exactly: seconds.rounded(.towardZero)) else { return nil }
+        let minutes = (total % 3600) / 60, remainder = total % 60
+        let clock = String(format: "%02d:%02d", minutes, remainder)
+        return total >= 3600 ? "\(total / 3600):\(clock)" : String(format: "%d:%02d", minutes, remainder)
+    }
+
+    nonisolated static func nativeMediaInfo(tech: MediaTechnicalInfo, metadata: MediaMetadata) -> MediaInfo? {
         var meta = MediaInfo()
-        if let s = tech.durationSeconds, s > 0 {
-            let total = Int(s)
-            let h = total / 3600, m = (total % 3600) / 60, sec = total % 60
-            meta.duration = h > 0
-                ? String(format: "%d:%02d:%02d", h, m, sec)
-                : String(format: "%d:%02d", m, sec)
-        }
+        meta.duration = tech.durationSeconds.flatMap(mediaDuration)
         meta.audioCodec = tech.codec
-        if let rate = tech.sampleRate, rate > 0 {
+        if let rate = tech.sampleRate, rate.isFinite, rate > 0 {
             // DSD rates (2.8M, 5.6M, 11.2M) read nicer as DSDxxx labels.
             if tech.isDSD {
-                let dsdMultiple = Int((rate / 44_100).rounded())
-                if dsdMultiple > 0 {
+                if let dsdMultiple = Int(exactly: (rate / 44_100).rounded()), dsdMultiple > 0 {
                     meta.sampleRate = "DSD\(dsdMultiple) (\(String(format: "%.1f", rate / 1_000_000)) MHz)"
                 } else {
                     meta.sampleRate = String(format: "%.1f MHz", rate / 1_000_000)
@@ -1326,21 +1361,18 @@ struct FileInfoView: View {
             default: meta.channels = "\(ch) ch"
             }
         }
-        if let br = tech.bitrate, br > 0 {
+        if let br = tech.bitrate, br.isFinite, br > 0 {
             let mbps = br / 1_000_000
             meta.audioBitrate = mbps >= 1
                 ? String(format: "%.1f Mbps", mbps)
                 : String(format: "%.0f kbps", br / 1000)
         }
         guard !Task.isCancelled else { return nil }
-        func tag(_ key: String) -> String? {
-            entries.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.value
-        }
-        meta.title = tag("TITLE")
-        meta.artist = tag("ARTIST")
-        meta.album = tag("ALBUM")
-        meta.genre = tag("GENRE")
-        meta.year = tag("DATE") ?? tag("YEAR")
+        meta.title = metadata.title
+        meta.artist = metadata.artist
+        meta.album = metadata.album
+        meta.genre = metadata.first("GENRE")
+        meta.year = metadata.first("DATE") ?? metadata.first("YEAR")
         return meta
     }
 
@@ -1374,7 +1406,7 @@ struct FileInfoView: View {
             }
 
             // Tags
-            if meta.title != nil || meta.artist != nil || meta.album != nil {
+            if meta.hasTags {
                 Divider()
 
                 HStack {

@@ -51,7 +51,7 @@ struct AIFFFile {
             let payloadEnd = payloadStart + size
             guard payloadEnd <= fileSize else { throw AIFFError.truncated }
             if id == "ID3 " {
-                id3 = try MediaFileIO.read(input, at: payloadStart, count: Int(size))
+                id3 = try ID3v2File.readTag(input, at: payloadStart, available: size)
             }
             // Advance past payload + 1-byte pad if odd.
             p = payloadEnd + (size & 1)
@@ -60,12 +60,10 @@ struct AIFFFile {
     }
 
     /// Decode the embedded ID3v2 tag (if any) into Vorbis-style entries.
-    func decoded() -> (entries: [(key: String, value: String)],
+    func decoded() throws -> (entries: [(key: String, value: String)],
                        cover: (data: Data, mime: String)?) {
-        guard let id3 = id3Chunk,
-              let parsed = try? ID3v2File.parse(id3, url: url)
-        else { return ([], nil) }
-        return parsed.decoded()
+        guard let id3Chunk else { return ([], nil) }
+        return try ID3v2File.parse(id3Chunk, url: url, includeBody: false).decoded()
     }
 
     // MARK: - Write

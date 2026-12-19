@@ -96,6 +96,29 @@ final class MediaPerformanceTests: XCTestCase {
         }
     }
 
+    func testID3FooterIsNotCopiedIntoAudio() throws {
+        let suffix = Data([4, 0, 0x10, 0, 0, 0, 0])
+        let tag = Data("ID3".utf8) + suffix + Data("3DI".utf8) + suffix
+        let url = try fixture("footer.mp3", tag + payload)
+        XCTAssertEqual(try ID3v2File.parse(tag + payload, url: url).body, payload)
+        try ID3v2File.write(url: url, entries: tags, cover: nil)
+        XCTAssertEqual(try ID3v2File.parse(read(url), url: url).body, payload)
+        let bad = try fixture("missing-footer.mp3", tag.prefix(10) + payload)
+        XCTAssertThrowsError(try ID3v2File.read(bad))
+    }
+
+    func testID3PrefersFrontCoverAndSkipsExternalPictures() throws {
+        func picture(_ type: UInt8, _ bytes: Data, mime: String = "image/png") -> ID3Frame {
+            let header = Data([0]) + Data(mime.utf8) + Data([0, type, 0])
+            return ID3Frame(id: "APIC", data: header + bytes)
+        }
+        let frames = [picture(3, Data("https://example.invalid".utf8), mime: "-->"),
+                      picture(3, Data()), picture(4, Data([1])), picture(3, Data([2])), picture(4, Data([3]))]
+        let tag = ID3v2File.encodeTag(frames: frames, padding: 0)
+        let url = try fixture("pictures.mp3", tag + payload)
+        XCTAssertEqual(try ID3v2File.read(url).decoded().cover?.data, Data([2]))
+    }
+
     func testLargeMP3ReadDoesNotRetainAudio() throws {
         let url = try fixture("large.mp3", oldID3())
         let output = try FileHandle(forWritingTo: url)
@@ -115,7 +138,7 @@ final class MediaPerformanceTests: XCTestCase {
             parsed.setVorbisComment(VorbisComment(vendor: "regression", entries: [("TITLE", title)]))
             try parsed.write()
             let updated = try FlacFile.read(url)
-            XCTAssertEqual(updated.vorbisComment.entries.first?.value, title)
+            XCTAssertEqual(try updated.vorbisComment.entries.first?.value, title)
             XCTAssertEqual(try read(url).dropFirst(updated.audioOffset), audio)
             try assertMode(url)
         }
@@ -151,7 +174,7 @@ final class MediaPerformanceTests: XCTestCase {
             let parsed = try DFFFile.read(url)
             XCTAssertEqual(parsed.techInfo.sampleRate, 2_822_400)
             XCTAssertEqual(parsed.techInfo.channels, 2)
-            XCTAssertEqual(parsed.decoded().cover?.data, cover.data)
+            XCTAssertEqual(try parsed.decoded().cover?.data, cover.data)
             try assertMode(url)
         }
     }
@@ -191,6 +214,48 @@ final class MediaPerformanceTests: XCTestCase {
         }
     }
 
+    func testDSFOnlyReadsDeclaredTagAndOmitsUnrepresentableDuration() throws {
+        let format = dsfFormat(channelType: 2, channels: 2, sampleRate: 1, bitOrder: 1, sampleCount: .max)
+        let tag = oldID3()
+        let size = UInt64(80 + tag.count + payload.count)
+        let header = Data("DSD ".utf8) + le(28, 8) + le(size, 8) + le(80, 8) + format
+        let url = try fixture("trailer.dsf", header + tag + payload)
+        let parsed = try DSFFile.read(url)
+        XCTAssertEqual(parsed.id3Tag, tag)
+        let info = try XCTUnwrap(FileInfoView.nativeMediaInfo(tech: parsed.techInfo, metadata: MediaMetadata()))
+        XCTAssertNil(info.duration)
+        XCTAssertEqual(info.channels, "Stereo")
+        try DSFFile.write(url: url, entries: tags, cover: nil)
+        let updated = try read(url)
+        XCTAssertEqual(updated.suffix(payload.count), payload)
+        XCTAssertEqual(number(updated, at: 12, width: 8, little: true), UInt64(updated.count))
+    }
+
+    func testDSFPointerInsideAudioDoesNotTruncateFile() throws {
+        var bytes = MetadataTestFixtures.container(for: "dsf")
+        bytes.replaceSubrange(20..<28, with: le(100, 8))
+        let url = try fixture("wrong-pointer.dsf", bytes)
+        XCTAssertThrowsError(try DSFFile.read(url))
+        XCTAssertThrowsError(try DSFFile.write(url: url, entries: tags, cover: nil))
+        XCTAssertEqual(try read(url), bytes)
+    }
+
+    func testTruncatedNestedChunksAreRejected() throws {
+        let prop = Data("SND FS  ".utf8) + be(.max, 8)
+        let body = chunk("PROP", prop, width: 8)
+        let dff = try fixture("bad-property.dff",
+            Data("FRM8".utf8) + be(UInt64(body.count + 4), 8) + Data("DSD ".utf8) + body)
+        XCTAssertThrowsError(try DFFFile.read(dff))
+
+        let list = chunk("LIST", Data("INFOINAM".utf8) + le(99) + Data("cut".utf8), little: true)
+        let avi = try fixture("bad-info.avi", Data("RIFF".utf8) + le(UInt64(list.count + 4)) + Data("AVI ".utf8) + list)
+        XCTAssertThrowsError(try AVIFile.read(avi))
+
+        let id3 = chunk("ID3 ", oldID3().prefix(10))
+        let aiff = try fixture("bad-tag.aiff", Data("FORM".utf8) + be(UInt64(id3.count + 4)) + Data("AIFF".utf8) + id3)
+        XCTAssertThrowsError(try AIFFFile.read(aiff))
+    }
+
     func testDSFChannelCountIsNotChannelType() throws {
         let format = dsfFormat(channelType: 6, channels: 5, sampleRate: 2_822_400,
                                bitOrder: 1, sampleCount: 4_233_600)
@@ -219,7 +284,7 @@ final class MediaPerformanceTests: XCTestCase {
             XCTAssertEqual(number(bytes, at: 12, width: 8, little: true), UInt64(bytes.count))
             XCTAssertEqual(number(bytes, at: 20, width: 8, little: true), UInt64(28 + body.count))
             let parsed = try DSFFile.read(url)
-            XCTAssertEqual(parsed.decoded().cover?.data, cover.data)
+            XCTAssertEqual(try parsed.decoded().cover?.data, cover.data)
             XCTAssertEqual(parsed.techInfo, originalInfo)
             try assertMode(url)
         }
@@ -245,6 +310,41 @@ final class MediaPerformanceTests: XCTestCase {
         let table64 = Data(count: 4) + be(UInt64(offsets.count)) + offsets.reduce(Data()) { $0 + be($1, 8) }
         return atom("moov", atom("trak", atom("mdia", atom("minf",
             atom("stbl", atom("stco", table32) + atom("co64", table64))))), wide: wide)
+    }
+
+    func testMP4ReadsExtendedSizeDataPayloadAndReportsShortReads() throws {
+        let data = atom("data", be(14) + be(0) + cover.data, wide: true)
+        let handler = atom("hdlr", Data("preserve handler".utf8))
+        let meta = atom("meta", be(0) + handler + atom("ilst", atom("covr", data)), wide: true)
+        let url = try fixture("wide.m4a", atom("moov", atom("udta", meta, wide: true)))
+        let file = try MP4File.read(url)
+        let decoded = try file.decoded()
+        XCTAssertEqual(decoded.cover?.data, cover.data)
+        XCTAssertEqual(decoded.cover?.mime, "image/png")
+        try MP4File.write(url: url, entries: tags, cover: decoded.cover)
+        XCTAssertNotNil(try read(url).range(of: handler))
+        XCTAssertEqual(try MP4File.read(url).decoded().cover?.data, cover.data)
+        try Data().write(to: url)
+        XCTAssertThrowsError(try file.decoded())
+    }
+
+    func testExtendedTrackOffsetsArePatchedOrRewriteIsRejected() throws {
+        func movie(_ offset: UInt64) -> Data {
+            let table = atom("stco", be(0) + be(1) + be(offset), wide: true)
+            return atom("moov", atom("trak", atom("mdia", atom("minf", atom("stbl", table))), wide: true))
+        }
+        let media = atom("mdat", payload)
+        let offset = UInt64(movie(0).count + 8)
+        let url = try fixture("wide-track.mp4", movie(offset) + media)
+        try MP4File.write(url: url, entries: tags, cover: nil)
+        let bytes = try read(url)
+        let table = try XCTUnwrap(bytes.range(of: Data("stco".utf8)))
+        XCTAssertEqual(number(bytes, at: table.upperBound + 16, width: 4), UInt64(bytes.count - payload.count))
+
+        let original = movie(UInt64(UInt32.max)) + media
+        let invalid = try fixture("overflow.mp4", original)
+        XCTAssertThrowsError(try MP4File.write(url: invalid, entries: tags, cover: nil))
+        XCTAssertEqual(try read(invalid), original)
     }
 
     func testMP4PreservesMediaAndOffsetsAcrossMoovLayouts() throws {
@@ -290,6 +390,37 @@ final class MediaPerformanceTests: XCTestCase {
                 XCTAssertEqual(try MP4File.read(url).decoded().cover?.data, artwork?.data)
                 try assertMode(url)
             }
+        }
+    }
+
+    func testMatroskaRejectsNestedTagOutsideParent() throws {
+        let ebml = element(be(0x1A45DFA3), Data())
+        let broken = element(be(0x7373, 2), be(0x67C8, 2) + ebmlSize(100))
+        let segment = element(be(0x18538067), element(be(0x1254C367), broken))
+        let url = try fixture("bad-tag.mkv", ebml + segment)
+        XCTAssertThrowsError(try MatroskaFile.read(url))
+    }
+
+    func testMatroskaInvalidSeekOffsetFallsBackAndFontsAreNotCovers() throws {
+        let ebml = element(be(0x1A45DFA3), Data())
+        let seek = element(be(0x53AB, 2), be(0x1254C367)) + element(be(0x53AC, 2), be(.max, 8))
+        let index = element(be(0x114D9B74), element(be(0x4DBB, 2), seek))
+        let name = element(be(0x45A3, 2), Data("TITLE".utf8))
+        let text = element(be(0x4487, 2), Data("Test".utf8))
+        let tags = element(be(0x1254C367), element(be(0x7373, 2), element(be(0x67C8, 2), name + text)))
+        let font = element(be(0x4660, 2), Data("font/ttf".utf8)) + element(be(0x465C, 2), payload)
+        let files = element(be(0x1941A469), element(be(0x61A7, 2), font))
+        for (i, prefix) in [index, Data()].enumerated() {
+            let url = try fixture("font-\(i).mkv", ebml + element(be(0x18538067), prefix + tags + files))
+            let parsed = try MatroskaFile.read(url)
+            XCTAssertEqual(parsed.entries.first?.value, "Test")
+            XCTAssertNil(parsed.cover)
+            try MatroskaFile.write(url: url, entries: parsed.entries, cover: cover)
+            XCTAssertEqual(try MatroskaFile.read(url).cover?.data, cover.data)
+            XCTAssertNotNil(try read(url).range(of: font))
+            try MatroskaFile.write(url: url, entries: parsed.entries, cover: nil)
+            XCTAssertNil(try MatroskaFile.read(url).cover)
+            XCTAssertNotNil(try read(url).range(of: font))
         }
     }
 

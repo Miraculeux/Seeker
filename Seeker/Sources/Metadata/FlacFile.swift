@@ -66,13 +66,15 @@ struct FlacFile {
         else { throw FlacError.notFlac }
         var blocks: [FlacBlock] = []
         var offset: UInt64 = 4
+        var budget = MediaFileIO.MetadataBudget()
         while true {
             guard size - offset >= 4 else { throw FlacError.truncated }
             let header = try MediaFileIO.read(input, at: offset, count: 4)
             let length = (Int(header[1]) << 16) | (Int(header[2]) << 8) | Int(header[3])
             offset += 4
             guard UInt64(length) <= size - offset else { throw FlacError.truncated }
-            let payload = try MediaFileIO.read(input, at: offset, count: length)
+            guard blocks.count < 65_536 else { throw CocoaError(.fileReadTooLarge) }
+            let payload = try budget.read(input, at: offset, count: UInt64(length))
             let last = header[0] & 0x80 != 0
             blocks.append(FlacBlock(isLast: last, type: header[0] & 0x7F, data: payload))
             offset += UInt64(length)
@@ -110,11 +112,9 @@ struct FlacFile {
     }
 
     var vorbisComment: VorbisComment {
-        get {
-            guard let i = vorbisCommentBlockIndex,
-                  let vc = try? VorbisComment.decode(blocks[i].data)
-            else { return VorbisComment(vendor: "MediaTagger", entries: []) }
-            return vc
+        get throws {
+            guard let i = vorbisCommentBlockIndex else { return VorbisComment(vendor: "MediaTagger", entries: []) }
+            return try VorbisComment.decode(blocks[i].data)
         }
     }
 
@@ -135,7 +135,8 @@ struct FlacFile {
     var firstPicture: FlacPicture? {
         var fallback: FlacPicture?
         for b in blocks where b.type == FlacBlockType.picture {
-            guard let pic = try? FlacPicture.decode(b.data) else { continue }
+            guard let pic = try? FlacPicture.decode(b.data),
+                  pic.mimeType != "-->", !pic.data.isEmpty else { continue }
             if pic.pictureType == 3 { return pic }
             if fallback == nil { fallback = pic }
         }
@@ -221,7 +222,10 @@ struct VorbisComment {
         let vendor = String(data: vendorBytes, encoding: .utf8) ?? ""
         guard let count = r.readU32() else { throw FlacError.invalidVorbisComment }
         var entries: [(String, String)] = []
-        entries.reserveCapacity(Int(count))
+        guard count <= 65_536, Int(count) <= (data.endIndex - r.pos) / 4 else {
+            throw FlacError.invalidVorbisComment
+        }
+        entries.reserveCapacity(min(Int(count), 1024))
         for _ in 0..<count {
             guard let len = r.readU32(), let bytes = r.read(Int(len)) else {
                 throw FlacError.invalidVorbisComment
@@ -333,7 +337,7 @@ private struct LittleEndianReader {
     }
     mutating func readU32() -> UInt32? {
         guard let b = read(4) else { return nil }
-        return b.withUnsafeBytes { $0.load(as: UInt32.self) }.littleEndian
+        return b.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
     }
 }
 
@@ -350,7 +354,7 @@ private struct BigEndianReader {
     }
     mutating func readU32() -> UInt32? {
         guard let b = read(4) else { return nil }
-        let v = b.withUnsafeBytes { $0.load(as: UInt32.self) }
+        let v = b.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
         return UInt32(bigEndian: v)
     }
 }

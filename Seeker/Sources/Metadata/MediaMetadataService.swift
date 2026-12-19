@@ -17,7 +17,7 @@ enum MediaMetadataService {
         "dsf", "dff",
     ]
 
-    /// File extensions we can only *read* (via AVFoundation). Tag writing
+    /// File extensions we can only *read*. Tag writing
     /// is not implemented for these — the editor opens in read-only mode.
     static let readOnlyExtensions: Set<String> = [
         "wav", "aac", "ogg", "opus", "wma", "ts", "mpg", "mpeg",
@@ -44,7 +44,13 @@ enum MediaMetadataService {
     static func read(_ url: URL) async throws -> MediaMetadata {
         switch url.pathExtension.lowercased() {
         case "flac":
-            return mediaMetadata(fromFlac: try FlacFile.read(url))
+            return try mediaMetadata(fromFlac: FlacFile.read(url))
+        case "ogg", "opus":
+            do {
+                return try OggFile.read(url).metadata
+            } catch OggFile.ReadError.unsupportedCodec {
+                return await readAVAsset(url)
+            }
         case "mp3":
             return mediaMetadata(fromID3Decoded: try ID3v2File.read(url).decoded())
         case "m4a", "m4b", "mp4", "m4v", "mov", "alac":
@@ -179,8 +185,8 @@ enum MediaMetadataService {
 
     // MARK: - Helpers
 
-    private static func mediaMetadata(fromFlac file: FlacFile) -> MediaMetadata {
-        let vc = file.vorbisComment
+    private static func mediaMetadata(fromFlac file: FlacFile) throws -> MediaMetadata {
+        let vc = try file.vorbisComment
         var md = MediaMetadata(
             vendor: vc.vendor,
             tags: vc.entries.map { .init(key: $0.key, value: $0.value) }
@@ -230,7 +236,7 @@ enum MediaMetadataService {
     // MARK: - AVAsset read-only fallback
 
     /// Best-effort tag read via AVFoundation for formats with no native
-    /// parser (e.g. WAV, AAC, OGG, OPUS, WMA, MPEG). Returns whatever
+    /// parser (e.g. WAV, AAC, WMA, MPEG). Returns whatever
     /// `commonMetadata` + `metadata` expose, normalized to upper-case
     /// Vorbis-style keys so it round-trips through `MediaMetadata`.
     private static func readAVAsset(_ url: URL) async -> MediaMetadata {
@@ -249,17 +255,17 @@ enum MediaMetadataService {
                        ?? "").uppercased()
             if raw.isEmpty { continue }
             let key = mapAVKey(raw)
-            if let str = try? await item.load(.stringValue), !str.isEmpty {
+            if raw.contains("ARTWORK") || raw.contains("COVER") || raw == "PIC" || raw == "APIC" || raw == "COVR" {
+                if cover == nil, let data = try? await item.load(.dataValue), !data.isEmpty {
+                    cover = data
+                    coverMime = mimeForImageData(data)
+                }
+            } else if let str = try? await item.load(.stringValue), !str.isEmpty {
                 // Skip duplicate keys (commonMetadata + metadata often overlap).
                 if tags.contains(where: { $0.key == key && $0.value == str }) {
                     continue
                 }
                 tags.append(.init(key: key, value: str))
-            } else if let data = try? await item.load(.dataValue),
-                      cover == nil,
-                      raw.contains("ARTWORK") || raw.contains("COVER") || raw == "PIC" {
-                cover = data
-                coverMime = mimeForImageData(data)
             }
         }
         return MediaMetadata(vendor: nil, tags: tags,

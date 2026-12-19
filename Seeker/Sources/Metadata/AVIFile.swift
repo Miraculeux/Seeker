@@ -41,7 +41,7 @@ struct AVIFile {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
 
-        let fileSize = (try? handle.seekToEnd()) ?? 0
+        let fileSize = try handle.seekToEnd()
         try handle.seek(toOffset: 0)
 
         // RIFF + size + AVI — 12-byte header.
@@ -54,6 +54,7 @@ struct AVIFile {
         guard formType == "AVI " else { throw AVIError.notAVI }
 
         var entries: [(String, String)] = []
+        var budget = MediaFileIO.MetadataBudget()
 
         // Walk top-level RIFF children: read each 8-byte chunk header, only
         // slurp the body when it's a LIST/INFO. AVI's huge `movi` chunk is
@@ -66,16 +67,16 @@ struct AVIFile {
             let id = String(data: chdr.subdata(in: 0..<4), encoding: .ascii) ?? ""
             let size = UInt64(leU32(chdr, 4))
             let payloadStart = pos + 8
-            let payloadEnd = min(payloadStart + size, fileSize)
+            guard size <= fileSize - payloadStart else { throw AVIError.truncated }
+            let payloadEnd = payloadStart + size
             if id == "LIST", payloadEnd - payloadStart >= 4 {
                 // Peek the 4-byte LIST type.
                 let listTypeData = handle.readData(ofLength: 4)
                 let listType = String(data: listTypeData, encoding: .ascii) ?? ""
                 if listType == "INFO" {
-                    let bodyLen = Int(payloadEnd - payloadStart - 4)
-                    let body = handle.readData(ofLength: bodyLen)
+                    let body = try budget.read(handle, at: payloadStart + 4, count: size - 4)
                     entries.append(contentsOf:
-                        decodeInfoList(body, start: 0, end: body.count))
+                        try decodeInfoList(body, start: 0, end: body.count))
                 }
             }
             // pad byte if size is odd
@@ -84,7 +85,7 @@ struct AVIFile {
         return AVIFile(url: url, entries: entries)
     }
 
-    private static func decodeInfoList(_ data: Data, start: Int, end: Int)
+    private static func decodeInfoList(_ data: Data, start: Int, end: Int) throws
         -> [(String, String)]
     {
         var out: [(String, String)] = []
@@ -92,7 +93,8 @@ struct AVIFile {
         while p + 8 <= end {
             let id = String(data: data.subdata(in: p..<p+4), encoding: .ascii) ?? ""
             let size = Int(leU32(data, p + 4))
-            let valueEnd = min(p + 8 + size, end)
+            guard size <= end - p - 8 else { throw AVIError.truncated }
+            let valueEnd = p + 8 + size
             var payload = data.subdata(in: p+8..<valueEnd)
             // Trim trailing NULs.
             while let last = payload.last, last == 0 { payload.removeLast() }

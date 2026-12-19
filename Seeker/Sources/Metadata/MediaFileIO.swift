@@ -2,6 +2,17 @@ import Foundation
 
 /// Metadata stays in memory; unchanged media ranges are copied in bounded chunks.
 enum MediaFileIO {
+    /// Limit the total in-memory metadata per read, not the size of the media file.
+    struct MetadataBudget {
+        private var remaining: UInt64 = 64 * 1024 * 1024
+
+        mutating func read(_ handle: FileHandle, at offset: UInt64, count: UInt64) throws -> Data {
+            guard count <= remaining else { throw CocoaError(.fileReadTooLarge) }
+            remaining -= count
+            return try MediaFileIO.read(handle, at: offset, count: Int(count))
+        }
+    }
+
     static func read(_ handle: FileHandle, at offset: UInt64, count: Int) throws -> Data {
         guard count >= 0 else { throw CocoaError(.fileReadCorruptFile) }
         try handle.seek(toOffset: offset)

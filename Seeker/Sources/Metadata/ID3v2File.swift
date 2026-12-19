@@ -15,7 +15,7 @@ enum ID3Error: Error, LocalizedError {
     case writeFailed(String)
     var errorDescription: String? {
         switch self {
-        case .truncated: return "MP3 file is truncated"
+        case .truncated: return "Invalid or truncated ID3 tag"
         case .writeFailed(let s): return "MP3 write failed: \(s)"
         }
     }
@@ -38,17 +38,40 @@ struct ID3v2File {
         defer { try? input.close() }
         let size = try input.seekToEnd()
         let length = try tagLength(input, fileSize: size)
-        guard length > 0 else { return ID3v2File(url: url, frames: [], body: Data()) }
-        return try parse(MediaFileIO.read(input, at: 0, count: Int(length)),
-                         url: url, includeBody: false)
+        guard length > 0 else {
+            return ID3v2File(url: url, frames: [], body: Data())
+        }
+        var budget = MediaFileIO.MetadataBudget()
+        let tag = try budget.read(input, at: 0, count: length)
+        return try parse(tag, url: url, includeBody: false)
     }
 
-    private static func tagLength(_ input: FileHandle, fileSize: UInt64) throws -> UInt64 {
+    static func readTag(_ input: FileHandle, at offset: UInt64, available: UInt64) throws -> Data {
+        let length = try embeddedTagLength(input, at: offset, available: available)
+        var budget = MediaFileIO.MetadataBudget()
+        return try budget.read(input, at: offset, count: length)
+    }
+
+    static func embeddedTagLength(_ input: FileHandle, at offset: UInt64, available: UInt64) throws -> UInt64 {
+        let length = try tagLength(input, at: offset, fileSize: available)
+        guard length > 0 else { throw ID3Error.truncated }
+        return length
+    }
+
+    private static func tagLength(_ input: FileHandle, at offset: UInt64 = 0, fileSize: UInt64) throws -> UInt64 {
         guard fileSize >= 10 else { throw ID3Error.truncated }
-        let header = try MediaFileIO.read(input, at: 0, count: 10)
+        let header = try MediaFileIO.read(input, at: offset, count: 10)
         guard header.starts(with: [0x49, 0x44, 0x33]) else { return 0 }
-        let length = UInt64(syncsafe(header[6], header[7], header[8], header[9])) + 10
+        guard header[6...9].allSatisfy({ $0 < 128 }) else { throw ID3Error.truncated }
+        let hasFooter = header[3] == 4 && header[5] & 0x10 != 0
+        let length = UInt64(syncsafe(header[6], header[7], header[8], header[9])) + (hasFooter ? 20 : 10)
         guard length <= fileSize else { throw ID3Error.truncated }
+        if hasFooter {
+            let footer = try MediaFileIO.read(input, at: offset + length - 10, count: 10)
+            guard footer.starts(with: "3DI".utf8), footer.dropFirst(3) == header.dropFirst(3) else {
+                throw ID3Error.truncated
+            }
+        }
         return length
     }
 
@@ -60,20 +83,24 @@ struct ID3v2File {
             return ID3v2File(url: url, frames: [], body: includeBody ? data : Data())
         }
         let major = data[3]
-        let _    = data[4]   // revision (ignored)
+        guard major == 3 || major == 4, data[6...9].allSatisfy({ $0 < 128 }) else {
+            throw ID3Error.truncated
+        }
         let flags = data[5]
         let tagSize = Int(syncsafe(data[6], data[7], data[8], data[9]))
         guard data.count >= 10 + tagSize else { throw ID3Error.truncated }
 
         var p = 10
         // Skip extended header if present.
-        if flags & 0x40 != 0, p + 4 <= data.count {
+        if flags & 0x40 != 0 {
+            guard tagSize >= 4 else { throw ID3Error.truncated }
             let extSize: Int
             if major >= 4 {
                 extSize = Int(syncsafe(data[p], data[p+1], data[p+2], data[p+3]))
             } else {
                 extSize = Int(beUInt32(data, p)) + 4 // v2.3 includes the size field
             }
+            guard extSize >= 4, extSize <= tagSize else { throw ID3Error.truncated }
             p += extSize
         }
 
@@ -85,19 +112,23 @@ struct ID3v2File {
             let id = String(bytes: data[p..<(p+4)], encoding: .ascii) ?? "????"
             let size: Int
             if major >= 4 {
+                guard data[(p+4)..<(p+8)].allSatisfy({ $0 < 128 }) else { throw ID3Error.truncated }
                 size = Int(syncsafe(data[p+4], data[p+5], data[p+6], data[p+7]))
             } else {
                 size = Int(beUInt32(data, p+4))
             }
             // frame flags at p+8, p+9 (2 bytes) — not honoured for writing
             let dataStart = p + 10
-            guard dataStart + size <= end else { break }
+            guard dataStart + size <= end else { throw ID3Error.truncated }
+            guard frames.count < 65_536 else { throw CocoaError(.fileReadTooLarge) }
             let frameData = data.subdata(in: dataStart..<(dataStart + size))
             frames.append(ID3Frame(id: id, data: frameData))
             p = dataStart + size
         }
 
-        let body = includeBody ? data.subdata(in: end..<data.count) : Data()
+        let bodyStart = end + (major == 4 && flags & 0x10 != 0 ? 10 : 0)
+        guard bodyStart <= data.count else { throw ID3Error.truncated }
+        let body = includeBody ? data.subdata(in: bodyStart..<data.count) : Data()
         return ID3v2File(url: url, frames: frames, body: body)
     }
 
@@ -133,11 +164,16 @@ struct ID3v2File {
     func decoded() -> (entries: [(key: String, value: String)], cover: (data: Data, mime: String)?) {
         var out: [(String, String)] = []
         var cover: (Data, String)?
+        var hasFrontCover = false
 
         for f in frames {
             switch f.id {
             case "APIC":
-                if let pic = ID3Frame.decodeAPIC(f.data) { cover = (pic.data, pic.mime) }
+                if !hasFrontCover, let pic = ID3Frame.decodeAPIC(f.data),
+                   pic.mime != "-->", !pic.data.isEmpty, cover == nil || pic.type == 3 {
+                    cover = (pic.data, pic.mime)
+                    hasFrontCover = pic.type == 3
+                }
             case "TRCK":
                 if let s = ID3Frame.decodeText(f.data) {
                     let (n, t) = splitSlash(s)
@@ -153,6 +189,13 @@ struct ID3v2File {
             case "COMM":
                 if let s = ID3Frame.decodeCOMM(f.data) {
                     out.append(("COMMENT", s))
+                }
+            case "TXXX":
+                guard let encoding = f.data.first else { continue }
+                let (key, start) = readTerminatedString(f.data, from: f.data.startIndex + 1, encoding: encoding)
+                if !key.isEmpty, start < f.data.endIndex,
+                   let value = decodeString(f.data[start...], encoding: encoding) {
+                    out.append((key.uppercased(), value.trimmingCharacters(in: CharacterSet(charactersIn: "\0"))))
                 }
             default:
                 if let key = Self.keyByFrame[f.id], let s = ID3Frame.decodeText(f.data) {

@@ -26,7 +26,7 @@ A native dual-pane file manager for macOS, built with SwiftUI.
 - Trash browsing and Put Back: Seeker remembers original locations for items it trashes; other items require a restore folder.
 - ZIP compression and extraction of ZIP, CPGZ and CPIO archives.
 - Quick Look, Auto Preview, file information, sharing and Open Terminal Here.
-  The Info panel shows embedded FLAC cover art when available, otherwise it uses the usual Quick Look preview.
+  The Info panel shows tags, audio details and embedded cover art for FLAC and Ogg (Vorbis/Opus). Without a cover it uses the usual Quick Look preview.
 - **Video Summary:** select a supported video and click the film-stack
   toolbar icon, or right-click it and choose **Generate Video Summary**. A
   standalone window automatically generates up to 16 timestamped representative
@@ -85,6 +85,9 @@ locations. Native decoding and existing cached summaries do not require FFmpeg.
 
 - Edit image EXIF/IPTC fields and remove GPS, camera serial numbers and private comments.
 - Edit audio/video tags for MP3, FLAC, MP4/M4A/MOV, AIFF, DSF, DFF, Matroska/WebM and AVI; cover art is available where supported.
+  If tags cannot be read, saving is disabled for that file. Batch edits skip failed reads and report them.
+  The editor also reads legacy QuickTime text fields and Matroska Segment titles. Edits use MP4-style tags and Matroska Tags, respectively.
+  Native readers limit metadata payloads to 64 MiB (32 MiB for the Ogg header scan), independent of the media file size.
 - Read-only tags for WAV, AAC, OGG, Opus, WMA, TS, MPG/MPEG, WMV and FLV.
 - Convert NetEase Cloud Music `.ncm` files to MP3 or FLAC, with tags and cover art when available.
 
