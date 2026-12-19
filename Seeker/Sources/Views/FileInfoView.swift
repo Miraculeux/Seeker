@@ -44,7 +44,7 @@ struct FileInfoView: View {
         VStack(spacing: 0) {
             // Header
             HStack {
-                Text("Info")
+                Text(localized("Info"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.secondary)
                 Spacer()
@@ -82,21 +82,23 @@ struct FileInfoView: View {
                 .foregroundColor(.accentColor.opacity(0.6))
 
             VStack(spacing: 4) {
-                Text("\(files.count) items selected")
+                Text(localized("%@ items selected", files.count))
                     .font(.system(size: 13, weight: .semibold))
 
                 let folders = files.filter { $0.isDirectory }.count
                 let regularFiles = files.count - folders
                 if folders > 0 && regularFiles > 0 {
-                    Text("\(regularFiles) file\(regularFiles == 1 ? "" : "s"), \(folders) folder\(folders == 1 ? "" : "s")")
+                    Text(localized("%@, %@",
+                                   localized(regularFiles == 1 ? "%@ file" : "%@ files", regularFiles),
+                                   localized(folders == 1 ? "%@ folder" : "%@ folders", folders)))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 } else if folders > 0 {
-                    Text("\(folders) folder\(folders == 1 ? "" : "s")")
+                    Text(localized(folders == 1 ? "%@ folder" : "%@ folders", folders))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 } else {
-                    Text("\(regularFiles) file\(regularFiles == 1 ? "" : "s")")
+                    Text(localized(regularFiles == 1 ? "%@ file" : "%@ files", regularFiles))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -107,10 +109,10 @@ struct FileInfoView: View {
 
             VStack(spacing: 10) {
                 if let totalSize = multiSelectionTotalSize {
-                    infoRow("Total Size", ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
+                    infoRow(localized("Total Size"), ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
                 } else {
                     HStack {
-                        Text("Total Size")
+                        Text(localized("Total Size"))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundColor(.secondary)
                             .frame(width: 58, alignment: .trailing)
@@ -180,7 +182,7 @@ struct FileInfoView: View {
             Image(systemName: "doc.text.magnifyingglass")
                 .font(.system(size: 32, weight: .thin))
                 .foregroundColor(.secondary.opacity(0.4))
-            Text("No Selection")
+            Text(localized("No Selection"))
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
             Spacer()
@@ -207,7 +209,7 @@ struct FileInfoView: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
 
-                    Text(volumeInfo?.format ?? "Volume")
+                    Text(volumeInfo?.format ?? localized("Volume"))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -232,11 +234,11 @@ struct FileInfoView: View {
                         .frame(height: 8)
 
                         HStack {
-                            Text("\(byteString(info.usedCapacity)) used")
+                            Text(localized("%@ used", byteString(info.usedCapacity)))
                                 .font(.system(size: 9))
                                 .foregroundColor(.secondary)
                             Spacer()
-                            Text("\(byteString(info.availableCapacity)) free")
+                            Text(localized("%@ free", byteString(info.availableCapacity)))
                                 .font(.system(size: 9))
                                 .foregroundColor(.secondary)
                         }
@@ -247,11 +249,11 @@ struct FileInfoView: View {
                         .padding(.horizontal, 12)
 
                     VStack(spacing: 10) {
-                        infoRow("Capacity", byteString(info.totalCapacity))
-                        infoRow("Used", byteString(info.usedCapacity))
-                        infoRow("Available", byteString(info.availableCapacity))
+                        infoRow(localized("Capacity"), byteString(info.totalCapacity))
+                        infoRow(localized("Used"), byteString(info.usedCapacity))
+                        infoRow(localized("Available"), byteString(info.availableCapacity))
                         if let format = info.format {
-                            infoRow("Format", format)
+                            infoRow(localized("Format"), format)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -266,7 +268,7 @@ struct FileInfoView: View {
 
                 // Path
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Path")
+                    Text(localized("Path"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
 
@@ -390,22 +392,22 @@ struct FileInfoView: View {
                 // Details
                 VStack(spacing: 10) {
                     if !file.isDirectory {
-                        infoRow("Size", file.formattedSize)
-                        infoRow("Bytes", formattedBytes(file.fileSize))
+                        infoRow(localized("Size"), file.formattedSize)
+                        infoRow(localized("Bytes"), formattedBytes(file.fileSize))
                     } else {
-                        infoRow("Kind", "Folder")
+                        infoRow(localized("Kind"), localized("Folder"))
                         folderSizeRow
                     }
 
                     if let created = file.creationDate {
-                        infoRow("Created", formatFullDate(created))
+                        infoRow(localized("Created"), formatFullDate(created))
                     }
 
                     if let modified = file.modificationDate {
-                        infoRow("Modified", formatFullDate(modified))
+                        infoRow(localized("Modified"), formatFullDate(modified))
                     }
 
-                    infoRow("Extension", file.url.pathExtension.isEmpty ? "—" : file.url.pathExtension.uppercased())
+                    infoRow(localized("Extension"), file.url.pathExtension.isEmpty ? "—" : file.url.pathExtension.uppercased())
                 }
                 .padding(.horizontal, 12)
 
@@ -414,7 +416,7 @@ struct FileInfoView: View {
 
                 // Path
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Path")
+                    Text(localized("Path"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
 
@@ -528,10 +530,10 @@ struct FileInfoView: View {
     @ViewBuilder
     private var folderSizeRow: some View {
         if let size = folderSize {
-            infoRow("Size", ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+            infoRow(localized("Size"), ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
         } else {
             HStack {
-                Text("Size")
+                Text(localized("Size"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(.secondary)
                     .frame(width: 58, alignment: .trailing)
@@ -710,7 +712,7 @@ struct FileInfoView: View {
     private func permissionsSection(_ file: FileItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Permissions")
+                Text(localized("Permissions"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(.secondary)
                 Spacer()
@@ -729,22 +731,22 @@ struct FileInfoView: View {
                 Spacer(minLength: 0)
             }
 
-            permRow(file, "Owner", read: 0o400, write: 0o200, exec: 0o100)
-            permRow(file, "Group", read: 0o040, write: 0o020, exec: 0o010)
-            permRow(file, "Other", read: 0o004, write: 0o002, exec: 0o001)
+            permRow(file, localized("Owner"), read: 0o400, write: 0o200, exec: 0o100)
+            permRow(file, localized("Group"), read: 0o040, write: 0o020, exec: 0o010)
+            permRow(file, localized("Other"), read: 0o004, write: 0o002, exec: 0o001)
 
             Divider()
                 .padding(.vertical, 2)
 
             Toggle(isOn: flagBinding(file, \.isHidden)) {
-                Text("Hidden")
+                Text(localized("Hidden"))
                     .font(.system(size: 10))
             }
             .toggleStyle(.checkbox)
             .controlSize(.mini)
 
             Toggle(isOn: flagBinding(file, \.isLocked)) {
-                Text("Locked")
+                Text(localized("Locked"))
                     .font(.system(size: 10))
             }
             .toggleStyle(.checkbox)
@@ -782,7 +784,7 @@ struct FileInfoView: View {
     private func formattedBytes(_ bytes: Int64) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
-        return (formatter.string(from: NSNumber(value: bytes)) ?? "\(bytes)") + " bytes"
+        return (formatter.string(from: NSNumber(value: bytes)) ?? "\(bytes)") + localized(" bytes")
     }
 
     private func formatFullDate(_ date: Date) -> String {
@@ -798,7 +800,7 @@ struct FileInfoView: View {
         var dimensions: String?
         var colorSpace: String?
         var dpi: String?
-        var bitDepth: String?
+        var bitDepth: Int?
         // EXIF
         var cameraMake: String?
         var cameraModel: String?
@@ -852,7 +854,7 @@ struct FileInfoView: View {
 
         // Bit depth
         if let depth = props[kCGImagePropertyDepth] as? Int {
-            meta.bitDepth = "\(depth) bit"
+            meta.bitDepth = depth
         }
 
         // EXIF dictionary
@@ -923,52 +925,52 @@ struct FileInfoView: View {
     private func exifSection(_ meta: ImageMetadata) -> some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Image")
+                Text(localized("Image"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(.secondary)
                 Spacer()
             }
 
-            if let d = meta.dimensions { infoRow("Size", d) }
-            if let cs = meta.colorSpace { infoRow("Color", cs) }
+            if let d = meta.dimensions { infoRow(localized("Size"), d) }
+            if let cs = meta.colorSpace { infoRow(localized("Color"), cs) }
             if let dpi = meta.dpi { infoRow("DPI", dpi) }
-            if let bd = meta.bitDepth { infoRow("Depth", bd) }
+            if let bd = meta.bitDepth { infoRow(localized("Depth"), localized("%@ bit", bd)) }
 
             if meta.cameraMake != nil || meta.cameraModel != nil || meta.aperture != nil {
                 Divider()
 
                 HStack {
-                    Text("Camera")
+                    Text(localized("Camera"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     Spacer()
                 }
 
-                if let make = meta.cameraMake { infoRow("Make", make) }
-                if let model = meta.cameraModel { infoRow("Model", model) }
-                if let lens = meta.lens { infoRow("Lens", lens) }
-                if let fl = meta.focalLength { infoRow("Focal", fl) }
-                if let ap = meta.aperture { infoRow("Aperture", ap) }
-                if let ss = meta.shutterSpeed { infoRow("Shutter", ss) }
+                if let make = meta.cameraMake { infoRow(localized("Make"), make) }
+                if let model = meta.cameraModel { infoRow(localized("Model"), model) }
+                if let lens = meta.lens { infoRow(localized("Lens"), lens) }
+                if let fl = meta.focalLength { infoRow(localized("Focal"), fl) }
+                if let ap = meta.aperture { infoRow(localized("Aperture"), ap) }
+                if let ss = meta.shutterSpeed { infoRow(localized("Shutter"), ss) }
                 if let iso = meta.iso { infoRow("ISO", iso) }
-                if let flash = meta.flash { infoRow("Flash", flash) }
-                if let wb = meta.whiteBalance { infoRow("WB", wb) }
-                if let date = meta.dateOriginal { infoRow("Taken", date) }
+                if let flash = meta.flash { infoRow(localized("Flash"), localized(flash)) }
+                if let wb = meta.whiteBalance { infoRow(localized("WB"), localized(wb)) }
+                if let date = meta.dateOriginal { infoRow(localized("Taken"), date) }
             }
 
             if meta.latitude != nil || meta.longitude != nil {
                 Divider()
 
                 HStack {
-                    Text("Location")
+                    Text(localized("Location"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     Spacer()
                 }
 
-                if let lat = meta.latitude { infoRow("Lat", lat) }
-                if let lon = meta.longitude { infoRow("Lon", lon) }
-                if let alt = meta.altitude { infoRow("Alt", alt) }
+                if let lat = meta.latitude { infoRow(localized("Lat"), lat) }
+                if let lon = meta.longitude { infoRow(localized("Lon"), lon) }
+                if let alt = meta.altitude { infoRow(localized("Alt"), alt) }
             }
 
             if let file = selectedFile, file.isEditableImage {
@@ -979,13 +981,13 @@ struct FileInfoView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "pencil")
-                            Text("Edit\u{2026}")
+                            Text(localized("Edit…"))
                         }
                         .font(.system(size: 10, weight: .medium))
                         .frame(maxWidth: .infinity)
                     }
                     .controlSize(.small)
-                    .help("Edit writable EXIF/IPTC fields")
+                    .help(localized("Edit writable EXIF/IPTC fields"))
 
                     Button {
                         appState.activeExplorer.selectedFileIDs = [file.id]
@@ -993,13 +995,13 @@ struct FileInfoView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "location.slash")
-                            Text("Strip")
+                            Text(localized("Strip"))
                         }
                         .font(.system(size: 10, weight: .medium))
                         .frame(maxWidth: .infinity)
                     }
                     .controlSize(.small)
-                    .help("Remove GPS, serial number, user comment")
+                    .help(localized("Remove GPS, serial number, user comment"))
                 }
             }
 
@@ -1010,15 +1012,15 @@ struct FileInfoView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "music.note.list")
-                        Text("Edit Tags\u{2026}")
+                        Text(localized("Edit Tags…"))
                     }
                     .font(.system(size: 10, weight: .medium))
                     .frame(maxWidth: .infinity)
                 }
                 .controlSize(.small)
                 .help(file.isEditableMedia
-                      ? "Edit audio/video tag metadata"
-                      : "View tags (read-only for .\(file.url.pathExtension))")
+                      ? localized("Edit audio/video tag metadata")
+                      : localized("View tags (read-only for .%@)", file.url.pathExtension))
             }
         }
         .padding(.horizontal, 12)
@@ -1119,7 +1121,17 @@ struct FileInfoView: View {
         // Audio
         var audioCodec: String?
         var sampleRate: String?
-        var channels: String?
+        var channelCount: Int?
+        var channels: String? {
+            guard let channelCount else { return nil }
+            switch channelCount {
+            case 1: return localized("Mono")
+            case 2: return localized("Stereo")
+            case 6: return "5.1"
+            case 8: return "7.1"
+            default: return localized("%@ ch", channelCount)
+            }
+        }
         var audioBitrate: String?
         // Common
         var title: String?
@@ -1215,13 +1227,7 @@ struct FileInfoView: View {
                             meta.sampleRate = String(format: "%.1f kHz", khz)
                         }
                         if asbd.mChannelsPerFrame > 0 {
-                            switch asbd.mChannelsPerFrame {
-                            case 1: meta.channels = "Mono"
-                            case 2: meta.channels = "Stereo"
-                            case 6: meta.channels = "5.1"
-                            case 8: meta.channels = "7.1"
-                            default: meta.channels = "\(asbd.mChannelsPerFrame) ch"
-                            }
+                            meta.channelCount = Int(asbd.mChannelsPerFrame)
                         }
                     }
                     break
@@ -1353,13 +1359,7 @@ struct FileInfoView: View {
             }
         }
         if let ch = tech.channels, ch > 0 {
-            switch ch {
-            case 1: meta.channels = "Mono"
-            case 2: meta.channels = "Stereo"
-            case 6: meta.channels = "5.1"
-            case 8: meta.channels = "7.1"
-            default: meta.channels = "\(ch) ch"
-            }
+            meta.channelCount = ch
         }
         if let br = tech.bitrate, br.isFinite, br > 0 {
             let mbps = br / 1_000_000
@@ -1379,30 +1379,30 @@ struct FileInfoView: View {
     private func mediaSection(_ meta: MediaInfo) -> some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Media")
+                Text(localized("Media"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(.secondary)
                 Spacer()
             }
 
-            if let d = meta.duration { infoRow("Duration", d) }
+            if let d = meta.duration { infoRow(localized("Duration"), d) }
 
             // Video
             if meta.resolution != nil || meta.videoCodec != nil {
-                if let codec = meta.videoCodec { infoRow("Video", codec) }
-                if let res = meta.resolution { infoRow("Size", res) }
-                if let fps = meta.frameRate { infoRow("FPS", fps) }
-                if let br = meta.videoBitrate { infoRow("Bitrate", br) }
+                if let codec = meta.videoCodec { infoRow(localized("Video"), codec) }
+                if let res = meta.resolution { infoRow(localized("Size"), res) }
+                if let fps = meta.frameRate { infoRow(localized("FPS"), fps) }
+                if let br = meta.videoBitrate { infoRow(localized("Bitrate"), br) }
             }
 
             // Audio
             if meta.audioCodec != nil || meta.sampleRate != nil {
                 if meta.resolution != nil { Divider() }
 
-                if let codec = meta.audioCodec { infoRow("Audio", codec) }
-                if let sr = meta.sampleRate { infoRow("Sample", sr) }
-                if let ch = meta.channels { infoRow("Channels", ch) }
-                if let br = meta.audioBitrate { infoRow("Bitrate", br) }
+                if let codec = meta.audioCodec { infoRow(localized("Audio"), codec) }
+                if let sr = meta.sampleRate { infoRow(localized("Sample"), sr) }
+                if let ch = meta.channels { infoRow(localized("Channels"), ch) }
+                if let br = meta.audioBitrate { infoRow(localized("Bitrate"), br) }
             }
 
             // Tags
@@ -1410,17 +1410,17 @@ struct FileInfoView: View {
                 Divider()
 
                 HStack {
-                    Text("Tags")
+                    Text(localized("Tags"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     Spacer()
                 }
 
-                if let t = meta.title { infoRow("Title", t) }
-                if let a = meta.artist { infoRow("Artist", a) }
-                if let al = meta.album { infoRow("Album", al) }
-                if let g = meta.genre { infoRow("Genre", g) }
-                if let y = meta.year { infoRow("Year", y) }
+                if let t = meta.title { infoRow(localized("Title"), t) }
+                if let a = meta.artist { infoRow(localized("Artist"), a) }
+                if let al = meta.album { infoRow(localized("Album"), al) }
+                if let g = meta.genre { infoRow(localized("Genre"), g) }
+                if let y = meta.year { infoRow(localized("Year"), y) }
             }
         }
         .padding(.horizontal, 12)

@@ -230,10 +230,13 @@ class FileExplorerViewModel: Identifiable {
     private let _observer = UncheckedSendableBox<Any?>(nil)
     private let _zoomObserver = UncheckedSendableBox<Any?>(nil)
     @ObservationIgnored private let trashService: TrashRestoreService
+    @ObservationIgnored private let trashRoots: [URL]?
 
     init(url: URL = FileManager.default.homeDirectoryForCurrentUser,
-         trashService: TrashRestoreService = .shared) {
+         trashService: TrashRestoreService = .shared,
+         trashRoots: [URL]? = nil) {
         self.trashService = trashService
+        self.trashRoots = trashRoots
         self.currentURL = url
         self._standardizedCurrentURL = url.standardizedFileURL
         navigateTo(url)
@@ -452,13 +455,14 @@ class FileExplorerViewModel: Identifiable {
         let options: FileManager.DirectoryEnumerationOptions =
             showHiddenFiles ? [] : [.skipsHiddenFiles]
         let isTrash = TrashDiagnostics.isTrashLocation(url)
+        let trashRoots = self.trashRoots
         let token = nextLoadToken()
 
         loadTask = Task { [weak self] in
             do {
                 let result = try await BackgroundWork.run {
                     if isTrash {
-                        return Self.loadTrash()
+                        return Self.loadTrash(roots: trashRoots)
                     }
                     return (items: try Self.enumerate(url: url, options: options) ?? [], errors: [String]())
                 }
@@ -479,7 +483,7 @@ class FileExplorerViewModel: Identifiable {
             } catch {
                 guard let self, self.currentLoadToken == token else { return }
                 self.loadTask = nil
-                self.showFileError("Could not load folder: \(error.localizedDescription)")
+                self.showFileError(localized("Could not load folder: %@", error.localizedDescription))
             }
         }
     }
@@ -723,7 +727,7 @@ class FileExplorerViewModel: Identifiable {
                 guard let self, self.currentLoadToken == token else { return }
                 self.loadingDirectoryIDs.remove(parentID)
                 self.childTasks[parentID] = nil
-                self.showFileError("Could not expand folder: \(error.localizedDescription)")
+                self.showFileError(localized("Could not expand folder: %@", error.localizedDescription))
             }
         }
     }
@@ -771,7 +775,7 @@ class FileExplorerViewModel: Identifiable {
             } catch {
                 guard let self, self.currentLoadToken == token else { return }
                 self.expandedRefreshTask = nil
-                self.showFileError("Could not refresh folders: \(error.localizedDescription)")
+                self.showFileError(localized("Could not refresh folders: %@", error.localizedDescription))
             }
         }
     }
@@ -840,23 +844,25 @@ class FileExplorerViewModel: Identifiable {
 
     @ObservationIgnored private var lastDuplicateLog: FileItem.ID?
 
-    private nonisolated static func loadTrash() -> (items: [FileItem], errors: [String]) {
-        let listing = TrashDiagnostics.listing()
+    private nonisolated static func loadTrash(roots: [URL]?) -> (items: [FileItem], errors: [String]) {
+        let listing = roots.map(TrashDiagnostics.listing(roots:)) ?? TrashDiagnostics.listing()
         let keys = Set(FileItem.prefetchKeys)
         var items: [FileItem] = []
         var errors = listing.errors
+        // Finder always returns the system-wide Trash, never a restricted set of roots.
+        let needsFinder = roots == nil && !errors.isEmpty
         var seenPaths = Set<String>()
         for url in listing.urls {
             guard seenPaths.insert(url.standardizedFileURL.path).inserted else { continue }
             do {
                 items.append(FileItem(url: url, resourceValues: try url.resourceValues(forKeys: keys)))
             } catch {
-                errors.append("Could not read \(url.path): \(error.localizedDescription)")
+                errors.append(localized("Could not read %@: %@", url.path, error.localizedDescription))
             }
         }
         // Finder can access Trash folders that need Automation permission instead
         // of direct disk access, but its list can omit an entire external volume.
-        if !listing.errors.isEmpty {
+        if needsFinder {
             for item in loadTrashViaFinder() where FileManager.default.fileExists(atPath: item.url.path) {
                 if seenPaths.insert(item.url.standardizedFileURL.path).inserted {
                     items.append(item)
@@ -961,7 +967,7 @@ class FileExplorerViewModel: Identifiable {
             } catch is CancellationError {
                 return
             } catch {
-                self?.showFileError("Could not sort files: \(error.localizedDescription)")
+                self?.showFileError(localized("Could not sort files: %@", error.localizedDescription))
             }
         }
     }
@@ -1112,7 +1118,7 @@ class FileExplorerViewModel: Identifiable {
             loadFiles()
             notifyFilesChanged()
         } catch {
-            showFileError("Could not create folder: \(error.localizedDescription)")
+            showFileError(localized("Could not create folder: %@", error.localizedDescription))
         }
     }
 
@@ -1137,7 +1143,7 @@ class FileExplorerViewModel: Identifiable {
             loadFiles()
             notifyFilesChanged()
         } catch {
-            showFileError("Could not create file: \(error.localizedDescription)")
+            showFileError(localized("Could not create file: %@", error.localizedDescription))
         }
     }
 
@@ -1157,7 +1163,7 @@ class FileExplorerViewModel: Identifiable {
         if renameText == "." || renameText == ".."
             || renameText.contains("/")
             || renameText.contains("\0") {
-            showFileError("Invalid file name.")
+            showFileError(localized("Invalid file name."))
             renamingFile = nil
             return
         }
@@ -1169,14 +1175,14 @@ class FileExplorerViewModel: Identifiable {
         let parentPath = parent.standardizedFileURL.path
         let newParentPath = newURL.standardizedFileURL.deletingLastPathComponent().path
         guard newParentPath == parentPath else {
-            showFileError("Invalid file name.")
+            showFileError(localized("Invalid file name."))
             renamingFile = nil
             return
         }
 
         // Refuse to silently overwrite an existing file.
         if FileManager.default.fileExists(atPath: newURL.path) {
-            showFileError("A file named '\(renameText)' already exists.")
+            showFileError(localized("A file named '%@' already exists.", renameText))
             renamingFile = nil
             return
         }
@@ -1191,7 +1197,7 @@ class FileExplorerViewModel: Identifiable {
             selectionAnchor = renamed
             selectedFileIDs = [renamed.id]
         } catch {
-            showFileError("Could not rename: \(error.localizedDescription)")
+            showFileError(localized("Could not rename: %@", error.localizedDescription))
             renamingFile = nil
         }
     }
@@ -1246,7 +1252,7 @@ class FileExplorerViewModel: Identifiable {
 
     func pasteSymbolicLink() {
         guard canPasteSymbolicLink, let source = clipboardURLs.first else {
-            showFileError("Copy a single file or folder before creating a symbolic link.")
+            showFileError(localized("Copy a single file or folder before creating a symbolic link."))
             return
         }
         let destination = pasteDestination()
@@ -1263,7 +1269,7 @@ class FileExplorerViewModel: Identifiable {
             loadFiles()
             notifyDirectoriesChanged(sourceURLs: [link])
         } catch {
-            showFileError("Could not create symbolic link: \(error.localizedDescription)")
+            showFileError(localized("Could not create symbolic link: %@", error.localizedDescription))
         }
     }
 
@@ -1355,7 +1361,7 @@ class FileExplorerViewModel: Identifiable {
     func receiveFileDrop(
         providers: [NSItemProvider], to destination: URL, isMove: Bool, copyInPlace: Bool
     ) {
-        guard !providers.isEmpty, beginFileMutation("Reading dropped files\u{2026}") else { return }
+        guard !providers.isEmpty, beginFileMutation(localized("Reading dropped files…")) else { return }
         Task {
             defer { fileMutationStatus = nil }
             var sources: [URL] = []
@@ -1380,13 +1386,13 @@ class FileExplorerViewModel: Identifiable {
                 }
                 dropFiles(sources: sources, to: destination, isMove: isMove, copyInPlace: copyInPlace)
             } catch {
-                showFileError("Could not read dropped files: \(error.localizedDescription)")
+                showFileError(localized("Could not read dropped files: %@", error.localizedDescription))
             }
         }
     }
 
     func receivePromisedFileDrop(_ receivers: [NSFilePromiseReceiver], to destination: URL) {
-        guard beginFileMutation("Receiving promised files\u{2026}") else { return }
+        guard beginFileMutation(localized("Receiving promised files…")) else { return }
         do {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("Seeker-FileDrop-\(UUID().uuidString)", isDirectory: true)
@@ -1394,7 +1400,7 @@ class FileExplorerViewModel: Identifiable {
             FilePromiseImport.receive(receivers, into: directory) { [self] outcome in
                 defer { fileMutationStatus = nil }
                 if !outcome.errors.isEmpty {
-                    showFileError("Could not receive some dropped files:\n" + outcome.errors.joined(separator: "\n"))
+                    showFileError(localized("Could not receive some dropped files:\n") + outcome.errors.joined(separator: "\n"))
                 }
                 // File promises always import copies. Reuse conflict handling and
                 // Undo, keeping staging alive until the queued transfer finishes.
@@ -1414,7 +1420,7 @@ class FileExplorerViewModel: Identifiable {
             }
         } catch {
             fileMutationStatus = nil
-            showFileError("Could not receive dropped files: \(error.localizedDescription)")
+            showFileError(localized("Could not receive dropped files: %@", error.localizedDescription))
         }
     }
 
@@ -1425,7 +1431,7 @@ class FileExplorerViewModel: Identifiable {
                     try FileManager.default.removeItem(at: directory)
                 }.value
             } catch {
-                showFileError("Could not remove received-file staging: \(error.localizedDescription)")
+                showFileError(localized("Could not remove received-file staging: %@", error.localizedDescription))
             }
         }
     }
@@ -1433,7 +1439,7 @@ class FileExplorerViewModel: Identifiable {
     func trashSelected() {
         let items = effectiveSelection
         guard !items.isEmpty else { return }
-        guard beginFileMutation("Moving to Trash\u{2026}") else { return }
+        guard beginFileMutation(localized("Moving to Trash…")) else { return }
         let origin = currentURL
         let selectedIDs = selectedFileIDs
         let urls = items.map(\.url)
@@ -1471,7 +1477,7 @@ class FileExplorerViewModel: Identifiable {
                         originals.append(url)
                         trashed.append(trashURL)
                     } catch {
-                        failure = "Could not move to Trash: \(error.localizedDescription)"
+                        failure = localized("Could not move to Trash: %@", error.localizedDescription)
                         break
                     }
                 }
@@ -1486,7 +1492,7 @@ class FileExplorerViewModel: Identifiable {
     }
 
     func restoreSelectedFromTrash(to fallbackDirectory: URL? = nil) {
-        guard canRestoreFromTrash, beginFileMutation("Restoring from Trash\u{2026}") else { return }
+        guard canRestoreFromTrash, beginFileMutation(localized("Restoring from Trash…")) else { return }
         let origin = currentURL
         let selectedIDs = selectedFileIDs
         let urls = effectiveSelection.map(\.url)
@@ -1500,9 +1506,9 @@ class FileExplorerViewModel: Identifiable {
                 var directory = fallbackDirectory
                 if !unknown.isEmpty && directory == nil {
                     let panel = NSOpenPanel()
-                    panel.title = "Restore from Trash"
-                    panel.message = "The original location of \(unknown.count) item(s) is unknown. Choose a folder for those items. Other selected items will return to their original locations."
-                    panel.prompt = "Restore"
+                    panel.title = localized("Restore from Trash")
+                    panel.message = localized("The original location of %@ item(s) is unknown. Choose a folder for those items. Other selected items will return to their original locations.", unknown.count)
+                    panel.prompt = localized("Restore")
                     panel.canChooseFiles = false
                     panel.canChooseDirectories = true
                     panel.canCreateDirectories = true
@@ -1529,10 +1535,10 @@ class FileExplorerViewModel: Identifiable {
                 finishFileMutation(origin: origin, selection: selectedIDs, neighbor: nil,
                                    sources: urls + result.0)
                 if !result.1.isEmpty {
-                    showFileError("Some items could not be restored:\n" + result.1.joined(separator: "\n"))
+                    showFileError(localized("Some items could not be restored:\n") + result.1.joined(separator: "\n"))
                 }
             } catch {
-                showFileError("Could not restore from Trash: \(error.localizedDescription)")
+                showFileError(localized("Could not restore from Trash: %@", error.localizedDescription))
             }
         }
     }
@@ -1546,16 +1552,16 @@ class FileExplorerViewModel: Identifiable {
 
         let alert = NSAlert()
         if items.count == 1 {
-            alert.messageText = "Permanently delete \u{201C}\(items[0].name)\u{201D}?"
+            alert.messageText = localized("Permanently delete “%@”?", items[0].name)
         } else {
-            alert.messageText = "Permanently delete \(items.count) items?"
+            alert.messageText = localized("Permanently delete %@ items?", items.count)
         }
-        alert.informativeText = "\(items.count == 1 ? "This item" : "These items") will be deleted immediately. You can't undo this action."
+        alert.informativeText = localized("%@ will be deleted immediately. You can't undo this action.", localized(items.count == 1 ? "This item" : "These items"))
         alert.alertStyle = .critical
-        alert.addButton(withTitle: "Delete")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Delete"))
+        alert.addButton(withTitle: localized("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        guard beginFileMutation("Deleting\u{2026}") else { return }
+        guard beginFileMutation(localized("Deleting…")) else { return }
         let origin = currentURL
         let selectedIDs = selectedFileIDs
         let urls = items.map(\.url)
@@ -1581,7 +1587,7 @@ class FileExplorerViewModel: Identifiable {
                     do {
                         try FileManager.default.removeItem(at: url)
                     } catch {
-                        return "Could not delete: \(error.localizedDescription)"
+                        return localized("Could not delete: %@", error.localizedDescription)
                     }
                 }
                 return nil
@@ -1599,7 +1605,7 @@ class FileExplorerViewModel: Identifiable {
         guard fileMutationStatus == nil else { NSSound.beep(); return }
         let urls = items.map(\.url).sorted { $0.path < $1.path }
         let alert = NSAlert()
-        alert.messageText = "Clear all extended attributes from \(urls.count == 1 ? "this application" : "these applications")?"
+        alert.messageText = localized("Clear all extended attributes from %@?", localized(urls.count == 1 ? "this application" : "these applications"))
         alert.informativeText = """
         This runs the equivalent of sudo xattr -cr -s on only the applications below. It recursively removes ALL extended attributes, including quarantine metadata, Finder tags, and custom metadata. Symbolic-link targets are not followed.
 
@@ -1608,10 +1614,10 @@ class FileExplorerViewModel: Identifiable {
         \(urls.map(\.path).joined(separator: "\n"))
         """
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Clear Attributes")
+        alert.addButton(withTitle: localized("Cancel"))
+        alert.addButton(withTitle: localized("Clear Attributes"))
         guard alert.runModal() == .alertSecondButtonReturn else { return }
-        guard beginFileMutation("Clearing application attributes\u{2026}") else { return }
+        guard beginFileMutation(localized("Clearing application attributes…")) else { return }
         Task {
             defer { fileMutationStatus = nil }
             do {
@@ -1665,7 +1671,7 @@ class FileExplorerViewModel: Identifiable {
     func undo() {
         guard canPerformUndo else { NSSound.beep(); return }
         guard let action = undoStack.popLast() else { return }
-        fileMutationStatus = "Undoing\u{2026}"
+        fileMutationStatus = localized("Undoing…")
         let trashService = self.trashService
         Task {
             defer { fileMutationStatus = nil }
@@ -1704,7 +1710,7 @@ class FileExplorerViewModel: Identifiable {
             loadFiles()
             notifyDirectoriesChanged(sourceURLs: result.1)
             if !result.0.isEmpty {
-                showFileError("Undo failed: " + result.0.joined(separator: "\n"))
+                showFileError(localized("Undo failed: ") + result.0.joined(separator: "\n"))
             }
         }
     }
@@ -1861,7 +1867,7 @@ class FileExplorerViewModel: Identifiable {
                 self?.loadFiles()
                 self?.notifyFilesChanged()
                 if !errors.isEmpty {
-                    self?.showFileError("NCM dump failed:\n\(errors.joined(separator: "\n"))")
+                    self?.showFileError(localized("NCM dump failed:\n%@", errors.joined(separator: "\n")))
                 }
             }
         }
@@ -1890,7 +1896,7 @@ class FileExplorerViewModel: Identifiable {
                 self?.loadFiles()
                 self?.notifyFilesChanged()
                 if !errors.isEmpty {
-                    self?.showFileError("NCM dump failed (\(okCount) ok, \(errors.count) failed):\n\(errors.joined(separator: "\n"))")
+                    self?.showFileError(localized("NCM dump failed (%@ ok, %@ failed):\n%@", okCount, errors.count, errors.joined(separator: "\n")))
                 }
             }
         }
@@ -1935,7 +1941,7 @@ class FileExplorerViewModel: Identifiable {
     func compressSelected() {
         let items = effectiveSelection
         guard !items.isEmpty else { return }
-        guard beginFileMutation("Compressing\u{2026}") else { return }
+        guard beginFileMutation(localized("Compressing…")) else { return }
         let urls = items.map(\.url)
         let dir = currentURL
 
@@ -1968,15 +1974,15 @@ class FileExplorerViewModel: Identifiable {
                     }
                     let archiveResult = Self.runDitto(arguments: args)
                     if archiveResult.status != 0 {
-                        failure = "Compression failed: \(archiveResult.error)"
+                        failure = localized("Compression failed: %@", archiveResult.error)
                     }
                 } catch {
-                    failure = "Compression failed: \(error.localizedDescription)"
+                    failure = localized("Compression failed: %@", error.localizedDescription)
                 }
                 if let temporaryDirectory {
                     do { try fm.removeItem(at: temporaryDirectory) }
                     catch {
-                        let cleanupError = "Could not remove temporary archive files: \(error.localizedDescription)"
+                        let cleanupError = localized("Could not remove temporary archive files: %@", error.localizedDescription)
                         failure = failure.map { $0 + "\n" + cleanupError } ?? cleanupError
                     }
                 }
@@ -2001,14 +2007,14 @@ class FileExplorerViewModel: Identifiable {
                 try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
             } catch {
                 DispatchQueue.main.async { [weak self] in
-                    self?.showFileError("Decompression failed: \(error.localizedDescription)")
+                    self?.showFileError(localized("Decompression failed: %@", error.localizedDescription))
                 }
                 return
             }
             let result = Self.runDitto(arguments: ["-x", "-k", sourcePath, extractDir.path])
             DispatchQueue.main.async { [weak self] in
                 if result.status != 0 {
-                    self?.showFileError("Decompression failed: \(result.error)")
+                    self?.showFileError(localized("Decompression failed: %@", result.error))
                 }
                 self?.loadFiles()
                 self?.notifyFilesChanged()
@@ -2029,14 +2035,14 @@ class FileExplorerViewModel: Identifiable {
                 try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
             } catch {
                 DispatchQueue.main.async { [weak self] in
-                    self?.showFileError("Decompression failed: \(error.localizedDescription)")
+                    self?.showFileError(localized("Decompression failed: %@", error.localizedDescription))
                 }
                 return
             }
             let result = Self.runDitto(arguments: ["-x", "-k", sourcePath, extractDir.path])
             DispatchQueue.main.async { [weak self] in
                 if result.status != 0 {
-                    self?.showFileError("Decompression failed: \(result.error)")
+                    self?.showFileError(localized("Decompression failed: %@", result.error))
                 } else {
                     self?.navigateTo(extractDir)
                 }

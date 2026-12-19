@@ -35,7 +35,7 @@ enum SimilarImageFinder {
         var errorDescription: String? {
             switch self {
             case .unreadableReference:
-                return "The selected image could not be analyzed."
+                return localized("The selected image could not be analyzed.")
             }
         }
     }

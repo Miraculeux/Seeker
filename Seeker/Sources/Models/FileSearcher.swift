@@ -17,8 +17,8 @@ final class FileSearcher {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .name: return "Name"
-            case .contents: return "Contents"
+            case .name: return localized("Name")
+            case .contents: return localized("Contents")
             }
         }
     }
@@ -197,7 +197,7 @@ final class FileSearcher {
             guard process.terminationStatus == 0 else {
                 throw NSError(
                     domain: "Seeker.FileSearcher", code: Int(process.terminationStatus),
-                    userInfo: [NSLocalizedDescriptionKey: "Spotlight search failed (exit \(process.terminationStatus))."]
+                    userInfo: [NSLocalizedDescriptionKey: localized("Spotlight search failed (exit %@).", process.terminationStatus)]
                 )
             }
             return data

@@ -6,13 +6,13 @@ enum ToolWindowKind: CaseIterable {
 
     var title: String {
         switch self {
-        case .duplicates: "Find Duplicates"
-        case .compare: "Compare Folders"
-        case .search: "Search"
-        case .similarImages: "Similar Images"
-        case .semanticSearch: "Semantic Search"
-        case .sync: "Sync Folders"
-        case .videoSummary: "Video Summary"
+        case .duplicates: localized("Find Duplicates")
+        case .compare: localized("Compare Folders")
+        case .search: localized("Search")
+        case .similarImages: localized("Similar Images")
+        case .semanticSearch: localized("Semantic Search")
+        case .sync: localized("Sync Folders")
+        case .videoSummary: localized("Video Summary")
         }
     }
 
@@ -47,7 +47,7 @@ final class ToolWindowRegistry {
         }
 
         var help: String {
-            ([kind.title] + urls.map(\.path) + ["Click to bring this window to the front."])
+            ([kind.title] + urls.map(\.path) + [localized("Click to bring this window to the front.")])
                 .joined(separator: "\n")
         }
     }
@@ -90,6 +90,10 @@ final class ToolWindowRegistry {
 
     func windows(for sourceWindowID: UUID) -> [Entry] {
         entries.filter { $0.sourceWindowID == sourceWindowID && $0.window != nil }
+    }
+
+    func kind(for window: NSWindow) -> ToolWindowKind? {
+        entries.first { $0.window === window }?.kind
     }
 
     func activate(_ id: ObjectIdentifier) {

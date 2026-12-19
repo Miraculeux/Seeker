@@ -86,8 +86,8 @@ final class DuplicateResultsTests: XCTestCase {
         XCTAssertEqual(a.count, 2)
         XCTAssertEqual(Set(a.map(\.groupNumber)), [1])
         XCTAssertEqual(Set(b.map(\.groupNumber)), [2])
-        XCTAssertEqual(a.first?.groupLabel, "Group 01")
-        XCTAssertEqual(b.first?.groupLabel, "Group 02")
+        XCTAssertEqual(a.first?.groupLabel, String(format: localized("Group %02d"), 1))
+        XCTAssertEqual(b.first?.groupLabel, String(format: localized("Group %02d"), 2))
         XCTAssertEqual(a.first?.copies, groupA.urls)
         XCTAssertEqual(b.first?.copies, groupB.urls)
     }

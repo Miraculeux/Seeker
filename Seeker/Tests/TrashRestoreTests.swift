@@ -119,7 +119,7 @@ final class TrashRestoreTests: XCTestCase {
         let trashed = try fixture.trash(source, native: true)
         XCTAssertNil(try fixture.service.originalURL(for: trashed))
         XCTAssertThrowsError(try fixture.service.restore(trashed)) { error in
-            XCTAssertTrue(error.localizedDescription.contains("original location is unknown"))
+            XCTAssertEqual(error.localizedDescription, localized("The original location is unknown. Choose a folder to restore this item."))
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: trashed.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
@@ -166,7 +166,7 @@ final class TrashRestoreTests: XCTestCase {
             catch { XCTFail("Could not restore fixture permissions: \(error)") }
         }
         XCTAssertThrowsError(try fixture.service.trash(source)) { error in
-            XCTAssertTrue(error.localizedDescription.contains("returned to"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains(source.path), error.localizedDescription)
         }
         XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), "test payload")
         XCTAssertFalse(fm.fileExists(atPath: possibleTrashURL.path))
@@ -315,7 +315,7 @@ final class TrashRestoreTests: XCTestCase {
         try await waitForRestore(model)
 
         XCTAssertTrue(model.showError)
-        XCTAssertTrue(try XCTUnwrap(model.errorMessage).contains("Could not restore from Trash"))
+        XCTAssertTrue(try XCTUnwrap(model.errorMessage).hasPrefix(localized("Could not restore from Trash: %@", "")))
         XCTAssertTrue(FileManager.default.fileExists(atPath: trashed.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
     }

@@ -20,7 +20,7 @@ struct FileOperationCompactView: View {
 
                         // Brief text
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("\(op.kind.rawValue) \(op.filesTotal) item\(op.filesTotal == 1 ? "" : "s")")
+                            Text(localized(op.filesTotal == 1 ? "%@ %@ item" : "%@ %@ items", localized(op.kind.rawValue), op.filesTotal))
                                 .font(.system(size: 9, weight: .medium))
                                 .lineLimit(1)
 
@@ -46,7 +46,7 @@ struct FileOperationCompactView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 9))
                             .foregroundColor(.orange)
-                        Text("Failed")
+                        Text(localized("Failed"))
                             .font(.system(size: 9, weight: .medium))
                             .foregroundColor(.orange)
                     }
@@ -84,10 +84,10 @@ struct FileOperationExpandedView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Header
             HStack {
-                Text("File Operations")
+                Text(localized("File Operations"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text("\(manager.operations.count) operation\(manager.operations.count == 1 ? "" : "s")")
+                Text(localized(manager.operations.count == 1 ? "%@ operation" : "%@ operations", manager.operations.count))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
@@ -100,7 +100,7 @@ struct FileOperationExpandedView: View {
                 Button {
                     manager.togglePause()
                 } label: {
-                    Label(manager.isPaused ? "Resume" : "Pause",
+                    Label(manager.isPaused ? localized("Resume") : localized("Pause"),
                           systemImage: manager.isPaused ? "play.fill" : "pause.fill")
                         .font(.system(size: 10, weight: .medium))
                 }
@@ -109,7 +109,7 @@ struct FileOperationExpandedView: View {
                 .disabled(!manager.hasActiveOperations)
 
                 if manager.queuedCount > 0 {
-                    Text("\(manager.queuedCount) queued")
+                    Text(localized("%@ queued", manager.queuedCount))
                         .font(.system(size: 9))
                         .foregroundColor(.secondary)
                 }
@@ -117,7 +117,7 @@ struct FileOperationExpandedView: View {
                 Spacer()
 
                 Menu {
-                    Button("Unlimited") { manager.throttleBytesPerSecond = nil }
+                    Button(localized("Unlimited")) { manager.throttleBytesPerSecond = nil }
                     Button("100 MB/s") { manager.throttleBytesPerSecond = 100 * 1_000_000 }
                     Button("50 MB/s") { manager.throttleBytesPerSecond = 50 * 1_000_000 }
                     Button("10 MB/s") { manager.throttleBytesPerSecond = 10 * 1_000_000 }
@@ -133,7 +133,7 @@ struct FileOperationExpandedView: View {
             .padding(.bottom, 6)
 
             if manager.isPaused {
-                Text("Paused")
+                Text(localized("Paused"))
                     .font(.system(size: 9, weight: .medium))
                     .foregroundColor(.orange)
                     .padding(.horizontal, 12)
@@ -158,11 +158,11 @@ struct FileOperationExpandedView: View {
                 Divider()
                 // Overall summary
                 HStack {
-                    Text("\(manager.activeOperations.count) active operations")
+                    Text(localized("%@ active operations", manager.activeOperations.count))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     Spacer()
-                    Button("Cancel All") {
+                    Button(localized("Cancel All")) {
                         manager.activeOperations.forEach { $0.cancel() }
                     }
                     .font(.system(size: 10))
@@ -177,7 +177,7 @@ struct FileOperationExpandedView: View {
     }
 
     private var limitLabel: String {
-        guard let limit = manager.throttleBytesPerSecond else { return "Unlimited" }
+        guard let limit = manager.throttleBytesPerSecond else { return localized("Unlimited") }
         return ByteCountFormatter.string(fromByteCount: limit, countStyle: .file) + "/s"
     }
 }
@@ -215,7 +215,7 @@ struct FileOperationRowView: View {
                     .font(.system(size: 10))
                     .foregroundColor(.accentColor)
 
-                Text("\(operation.kind.rawValue) \(operation.filesTotal) item\(operation.filesTotal == 1 ? "" : "s")")
+                Text(localized(operation.filesTotal == 1 ? "%@ %@ item" : "%@ %@ items", localized(operation.kind.rawValue), operation.filesTotal))
                     .font(.system(size: 11, weight: .medium))
 
                 Spacer()
@@ -280,16 +280,16 @@ struct FileOperationRowView: View {
                     FileOperationItemList(operation: operation)
                 } else {
                     // File count
-                    Text("\(operation.filesCompleted) of \(operation.filesTotal) files")
+                    Text(localized("%@ of %@ files", operation.filesCompleted, operation.filesTotal))
                         .font(.system(size: 9))
                         .foregroundColor(.secondary.opacity(0.7))
                 }
             } else if operation.isFinished && operation.error == nil {
-                Text("Completed — \(operation.formattedTotalSize)")
+                Text(localized("Completed — %@", operation.formattedTotalSize))
                     .font(.system(size: 9))
                     .foregroundColor(.secondary)
             } else if operation.isCancelled {
-                Text("Cancelled")
+                Text(localized("Cancelled"))
                     .font(.system(size: 9))
                     .foregroundColor(.secondary)
             }
@@ -311,11 +311,11 @@ private struct FileOperationItemList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("\(operation.filesCompleted) of \(operation.filesTotal) items")
+                Text(localized("%@ of %@ items", operation.filesCompleted, operation.filesTotal))
                     .font(.system(size: 9, weight: .medium))
                     .foregroundColor(.secondary)
                 Spacer()
-                Text("\(operation.sourceURLs.count - operation.filesCompleted) remaining")
+                Text(localized("%@ remaining", operation.sourceURLs.count - operation.filesCompleted))
                     .font(.system(size: 9))
                     .foregroundColor(.secondary.opacity(0.7))
             }

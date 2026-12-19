@@ -36,21 +36,21 @@ struct DuplicateComparisonPanels: View {
         let copy = targets.comparison(preferred: preferredCopy)
         VSplitView {
             VStack(spacing: 0) {
-                panelHeader("Selected File")
+                panelHeader(localized("Selected File"))
                 if let selected = targets.selected {
                     TriageExplorerPanel(targetURL: selected, onDeleted: onDeleted)
                 } else {
-                    placeholder("Select a file in the duplicate results")
+                    placeholder(localized("Select a file in the duplicate results"))
                 }
             }
             .frame(minHeight: 180, maxHeight: .infinity)
 
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    Text("Identical Copy")
+                    Text(localized("Identical Copy"))
                         .font(.system(size: 11, weight: .semibold))
                     if let copy {
-                        Picker("Identical copy", selection: Binding(
+                        Picker(localized("Identical copy"), selection: Binding(
                             get: { copy },
                             set: { preferredCopy = $0 }
                         )) {
@@ -77,7 +77,7 @@ struct DuplicateComparisonPanels: View {
                         onDeleted: onDeleted
                     )
                 } else {
-                    placeholder("No other identical copy")
+                    placeholder(localized("No other identical copy"))
                 }
             }
             .frame(minHeight: 180, maxHeight: .infinity)

@@ -20,9 +20,9 @@ final class FolderSyncer {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .mirror: return "Mirror A \u{2192} B"
-            case .update: return "Update A \u{2192} B"
-            case .twoWay: return "Two-way"
+            case .mirror: return localized("Mirror A → B")
+            case .update: return localized("Update A → B")
+            case .twoWay: return localized("Two-way")
             }
         }
     }
@@ -51,9 +51,9 @@ final class FolderSyncer {
             }
             var label: String {
                 switch self {
-                case .copyToB: return "Copy to B"
-                case .copyToA: return "Copy to A"
-                case .deleteB: return "Delete from B"
+                case .copyToB: return localized("Copy to B")
+                case .copyToA: return localized("Copy to A")
+                case .deleteB: return localized("Delete from B")
                 }
             }
             /// Sort rank used to group actions by operation in the list.

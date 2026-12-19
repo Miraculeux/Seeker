@@ -215,14 +215,14 @@ final class BatchRenamePerformanceTests: XCTestCase, @unchecked Sendable {
         model.replacement = "same"
         model.requestPreview()
         try await waitForPreview(model)
-        XCTAssertEqual(model.previewRows.map(\.error), ["Duplicate target", "Duplicate target"])
+        XCTAssertEqual(model.previewRows.map(\.error), Array(repeating: localized("Duplicate target"), count: 2))
         XCTAssertFalse(model.canApply)
 
         model.mode = .sequence
         model.prefix = "bad/"
         model.requestPreview()
         try await waitForPreview(model)
-        XCTAssertEqual(model.previewRows.map(\.error), ["Invalid name", "Invalid name"])
+        XCTAssertEqual(model.previewRows.map(\.error), Array(repeating: localized("Invalid name"), count: 2))
 
         model.prefix = "collision"
         model.requestPreview()
@@ -232,8 +232,8 @@ final class BatchRenamePerformanceTests: XCTestCase, @unchecked Sendable {
         try Data("existing".utf8).write(to: occupied)
         let result = await model.apply()
         XCTAssertTrue(result.renamed.isEmpty)
-        XCTAssertTrue(result.errors.contains { $0.contains("Already exists") })
-        XCTAssertEqual(model.previewRows.first?.error, "Already exists")
+        XCTAssertTrue(result.errors.contains { $0.contains(localized("Already exists")) })
+        XCTAssertEqual(model.previewRows.first?.error, localized("Already exists"))
         XCTAssertFalse(model.canApply)
         XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "A")
         XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "B")

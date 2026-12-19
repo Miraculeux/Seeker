@@ -29,7 +29,7 @@ struct TriageExplorerPanel: View {
     var headerBadge: String? = nil
     var headerBadgeColor: Color = .accentColor
     /// Message shown when the fixed list is empty.
-    var emptyMessage: String = "Empty folder"
+    var emptyMessage: String = localized("Empty folder")
     /// Optional secondary label per file (fixed-list mode), e.g. a
     /// relative subpath shown under the name to disambiguate folders.
     var subtitles: [URL: String]? = nil
@@ -181,8 +181,8 @@ struct TriageExplorerPanel: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
-                        Button("Open") { NSWorkspace.shared.open(url) }
-                        Button("Done") { showPreview = false }
+                        Button(localized("Open")) { NSWorkspace.shared.open(url) }
+                        Button(localized("Done")) { showPreview = false }
                             .keyboardShortcut(.defaultAction)
                     }
                     .padding(10)
@@ -310,14 +310,14 @@ struct TriageExplorerPanel: View {
         guard !urls.isEmpty else { return }
         let alert = NSAlert()
         if urls.count == 1 {
-            alert.messageText = "Move \u{201C}\(urls[0].lastPathComponent)\u{201D} to Trash?"
+            alert.messageText = localized("Move “%@” to Trash?", urls[0].lastPathComponent)
         } else {
-            alert.messageText = "Move \(urls.count) items to Trash?"
+            alert.messageText = localized("Move %@ items to Trash?", urls.count)
         }
-        alert.informativeText = "The selected file\(urls.count == 1 ? "" : "s") will be moved to the Trash. You can recover \(urls.count == 1 ? "it" : "them") from there."
+        alert.informativeText = localized(urls.count == 1 ? "The selected file will be moved to the Trash. You can recover it from there." : "The selected files will be moved to the Trash. You can recover them from there.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Move to Trash")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Move to Trash"))
+        alert.addButton(withTitle: localized("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         // Clear selection immediately so the UI feels responsive, then do
@@ -344,7 +344,7 @@ struct TriageExplorerPanel: View {
             }) else { return }
             if !result.1.isEmpty {
                 let alert = NSAlert()
-                alert.messageText = "Some items could not be moved to Trash"
+                alert.messageText = localized("Some items could not be moved to Trash")
                 alert.informativeText = result.1.prefix(10).joined(separator: "\n")
                 alert.alertStyle = .warning
                 alert.runModal()
@@ -368,10 +368,10 @@ struct TriageExplorerPanel: View {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        panel.prompt = move ? "Move Here" : "Copy Here"
+        panel.prompt = move ? localized("Move Here") : localized("Copy Here")
         panel.message = move
-            ? "Choose a destination folder to move \(sources.count) item\(sources.count == 1 ? "" : "s") into"
-            : "Choose a destination folder to copy \(sources.count) item\(sources.count == 1 ? "" : "s") into"
+            ? localized(sources.count == 1 ? "Choose a destination folder to move %@ item into" : "Choose a destination folder to move %@ items into", sources.count)
+            : localized(sources.count == 1 ? "Choose a destination folder to copy %@ item into" : "Choose a destination folder to copy %@ items into", sources.count)
         guard panel.runModal() == .OK, let dest = panel.url else { return }
 
         let movedURLs = sources
@@ -448,7 +448,7 @@ struct TriageExplorerPanel: View {
                     .font(.system(size: 11, weight: .semibold))
             }
             .buttonStyle(.borderless)
-            .help("Enclosing folder")
+            .help(localized("Enclosing folder"))
             .disabled(vm.currentURL.path == "/")
 
             Image(systemName: "folder.fill")
@@ -733,7 +733,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(primaryURL == nil)
-            .help("Quick Look (Space)")
+            .help(localized("Quick Look (Space)"))
 
             Button {
                 if let url = primaryURL { NSWorkspace.shared.open(url) }
@@ -744,7 +744,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(primaryURL == nil)
-            .help("Open with the default app")
+            .help(localized("Open with the default app"))
 
             Button {
                 let urls = activeURLs
@@ -756,7 +756,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(activeURLs.isEmpty)
-            .help("Reveal in Finder")
+            .help(localized("Reveal in Finder"))
 
             Button {
                 copyOrMove(move: false)
@@ -767,7 +767,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(activeURLs.isEmpty)
-            .help("Copy to a folder\u{2026}")
+            .help(localized("Copy to a folder…"))
 
             Button {
                 copyOrMove(move: true)
@@ -778,7 +778,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(activeURLs.isEmpty)
-            .help("Move to a folder\u{2026}")
+            .help(localized("Move to a folder…"))
 
             Button {
                 showRename = true
@@ -789,7 +789,7 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(activeURLs.isEmpty)
-            .help("Batch rename\u{2026}")
+            .help(localized("Batch rename…"))
 
             // ⌘⌫ → move to Trash. Standard macOS Finder behaviour.
             Button(role: .destructive) {
@@ -801,10 +801,10 @@ struct TriageExplorerPanel: View {
             }
             .buttonStyle(.borderless)
             .disabled(activeURLs.isEmpty)
-            .help("Move to Trash (\u{2318}\u{232B})")
+            .help(localized("Move to Trash (⌘⌫)"))
 
             if activeURLs.count > 1 {
-                Text("\(activeURLs.count) selected")
+                Text(localized("%@ selected", activeURLs.count))
                     .font(.system(size: 9))
                     .foregroundColor(.secondary)
                     .monospacedDigit()
@@ -821,7 +821,7 @@ struct TriageExplorerPanel: View {
                 .pickerStyle(.segmented)
                 .controlSize(.mini)
                 .frame(width: 58)
-                .help("List or Icons")
+                .help(localized("List or Icons"))
 
                 if showsIcons {
                     Image(systemName: "photo")
@@ -830,7 +830,7 @@ struct TriageExplorerPanel: View {
                     Slider(value: $iconSize, in: 32...256, step: 8)
                         .controlSize(.mini)
                         .frame(width: 100)
-                        .help("Icon Size")
+                        .help(localized("Icon Size"))
                 }
             }
 
@@ -841,7 +841,7 @@ struct TriageExplorerPanel: View {
                 Image(systemName: "line.3.horizontal.decrease.circle")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
-                Text("Minimum similarity")
+                Text(localized("Minimum similarity"))
                     .font(.system(size: 10, weight: .medium))
                     .fixedSize()
                 Slider(value: threshold, in: 0.4...0.95, step: 0.01)
@@ -852,7 +852,7 @@ struct TriageExplorerPanel: View {
                     .monospacedDigit()
                     .frame(width: 34, alignment: .trailing)
                 if let total = similarityTotalCount {
-                    Text("\(items.count) of \(total) images")
+                    Text(localized("%@ of %@ images", items.count, total))
                         .font(.system(size: 10))
                         .foregroundColor(.secondary)
                         .monospacedDigit()

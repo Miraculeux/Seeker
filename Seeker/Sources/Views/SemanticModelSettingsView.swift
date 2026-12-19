@@ -24,8 +24,8 @@ struct SemanticModelSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Default Models") {
-                Picker("Semantic Search", selection: $searchModelID) {
+            Section(localized("Default Models")) {
+                Picker(localized("Semantic Search"), selection: $searchModelID) {
                     ForEach(SemanticModelDescriptor.all) { model in
                         Text(model.displayName).tag(model.id)
                     }
@@ -33,7 +33,7 @@ struct SemanticModelSettingsView: View {
                 .onChange(of: searchModelID) { _, value in
                     SettingsManager.shared.semanticSearchModelID = value
                 }
-                Picker("Image Comparison", selection: $comparisonModelID) {
+                Picker(localized("Image Comparison"), selection: $comparisonModelID) {
                     ForEach(SemanticModelDescriptor.all) { model in
                         Text(model.displayName).tag(model.id)
                     }
@@ -41,13 +41,13 @@ struct SemanticModelSettingsView: View {
                 .onChange(of: comparisonModelID) { _, value in
                     SettingsManager.shared.imageComparisonModelID = value
                 }
-                Text("SigLIP 2 is the recommended default for both semantic search and optional image-comparison scoring. MobileCLIP remains available when speed or a smaller model is preferred.")
+                Text(localized("SigLIP 2 is the recommended default for both semantic search and optional image-comparison scoring. MobileCLIP remains available when speed or a smaller model is preferred."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Download Source") {
-                Picker("Source", selection: $source) {
+            Section(localized("Download Source")) {
+                Picker(localized("Source"), selection: $source) {
                     ForEach(SemanticModelDownloadSource.allCases) { source in
                         Text(source.displayName).tag(source)
                     }
@@ -57,22 +57,22 @@ struct SemanticModelSettingsView: View {
                 }
 
                 if source == .custom {
-                    TextField("Mirror base URL", text: $customURL)
+                    TextField(localized("Mirror base URL"), text: $customURL)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: customURL) { _, value in
                             SettingsManager.shared.semanticCustomDownloadURL = value
                         }
-                    Text("The mirror must expose the same relative paths as apple/coreml-mobileclip and the CLIP tokenizer files.")
+                    Text(localized("The mirror must expose the same relative paths as apple/coreml-mobileclip and the CLIP tokenizer files."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if source == .modelScope {
-                    Text("MobileCLIP model files use ModelScope. Tokenizer files and SigLIP 2 fall back to Hugging Face when no matching ModelScope Core ML mirror exists.")
+                    Text(localized("MobileCLIP model files use ModelScope. Tokenizer files and SigLIP 2 fall back to Hugging Face when no matching ModelScope Core ML mirror exists."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Section("Model Storage") {
+            Section(localized("Model Storage")) {
                 HStack(spacing: 8) {
                     Image(systemName: "externaldrive")
                         .foregroundStyle(.secondary)
@@ -82,10 +82,10 @@ struct SemanticModelSettingsView: View {
                         .truncationMode(.head)
                         .help(storageURL.path)
                     Spacer()
-                    Button("Choose Folder...") { chooseStorageFolder() }
+                    Button(localized("Choose Folder...")) { chooseStorageFolder() }
                 }
                 HStack {
-                    Text(storagePath.isEmpty ? "Using the default Application Support location." : "Using a custom model location.")
+                    Text(storagePath.isEmpty ? localized("Using the default Application Support location.") : localized("Using a custom model location."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -97,21 +97,21 @@ struct SemanticModelSettingsView: View {
                         Image(systemName: "arrow.clockwise")
                     }
                     .buttonStyle(.borderless)
-                    .help("Refresh cache size")
-                    Button("Reveal") {
+                    .help(localized("Refresh cache size"))
+                    Button(localized("Reveal")) {
                         NSWorkspace.shared.open(storageURL)
                     }
                     .disabled(!FileManager.default.fileExists(atPath: storageURL.path))
-                    Button("Use Default") { resetStorageFolder() }
+                    Button(localized("Use Default")) { resetStorageFolder() }
                         .disabled(storagePath.isEmpty)
                 }
-                Text("Changing this location does not move or delete models in the previous folder. Models already present in the selected folder are detected automatically.")
+                Text(localized("Changing this location does not move or delete models in the previous folder. Models already present in the selected folder are detected automatically."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Installed Model") {
-                Picker("Manage", selection: $selectedModelID) {
+            Section(localized("Installed Model")) {
+                Picker(localized("Manage"), selection: $selectedModelID) {
                     ForEach(SemanticModelDescriptor.all) { model in
                         Text(model.displayName).tag(model.id)
                     }
@@ -129,12 +129,12 @@ struct SemanticModelSettingsView: View {
 
                 if case .downloading(let progress, let file) = manager.state {
                     ProgressView(value: progress)
-                    Text("Downloading \(file)")
+                    Text(localized("Downloading %@", file))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if case .compiling = manager.state {
                     ProgressView()
-                    Text("Compiling Core ML models")
+                    Text(localized("Compiling Core ML models"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if case .failed(let message) = manager.state {
@@ -144,22 +144,22 @@ struct SemanticModelSettingsView: View {
                 }
             }
 
-            Section("Search Cache") {
+            Section(localized("Search Cache")) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Image embeddings and recognized text")
+                        Text(localized("Image embeddings and recognized text"))
                         Text(ByteCountFormatter.string(fromByteCount: semanticCacheBytes, countStyle: .file))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Reveal") {
+                    Button(localized("Reveal")) {
                         NSWorkspace.shared.activateFileViewerSelecting([
                             SemanticSearchCache.shared.databaseURL
                         ])
                     }
                     .disabled(!FileManager.default.fileExists(atPath: SemanticSearchCache.shared.databaseURL.path))
-                    Button("Clear") {
+                    Button(localized("Clear")) {
                         isClearingSemanticCache = true
                         Task {
                             await SemanticSearchCache.shared.removeAll()
@@ -169,13 +169,13 @@ struct SemanticModelSettingsView: View {
                     }
                     .disabled(isClearingSemanticCache || semanticCacheBytes == 0)
                 }
-                Text("Cached entries are keyed by model, file size, and modification date. Changed files and model switches are reprocessed automatically.")
+                Text(localized("Cached entries are keyed by model, file size, and modification date. Changed files and model switches are reprocessed automatically."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section {
-                Text("Models run locally with Core ML and are not uploaded by Seeker.")
+                Text(localized("Models run locally with Core ML and are not uploaded by Seeker."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -189,32 +189,32 @@ struct SemanticModelSettingsView: View {
     @ViewBuilder
     private var modelStateText: some View {
         if selectedModel.availability == .planned {
-            Text("Not yet available")
+            Text(localized("Not yet available"))
         } else if manager.isInstalled(selectedModel) {
-            Text("Installed")
+            Text(localized("Installed"))
         } else if selectedModel.id == SemanticModelDescriptor.sigLIP2Base.id {
-            Text("About 356 MB")
+            Text(localized("About 356 MB"))
         } else {
-            Text("About 200 MB")
+            Text(localized("About 200 MB"))
         }
     }
 
     @ViewBuilder
     private var modelAction: some View {
         if selectedModel.availability == .planned {
-            Button("Unavailable") {}
+            Button(localized("Unavailable")) {}
                 .disabled(true)
         } else if manager.isInstalled(selectedModel) {
-            Button("Remove", role: .destructive) {
+            Button(localized("Remove"), role: .destructive) {
                 try? manager.remove(selectedModel)
             }
         } else if case .downloading = manager.state {
-            Button("Cancel") { manager.cancelInstall() }
+            Button(localized("Cancel")) { manager.cancelInstall() }
         } else if case .compiling = manager.state {
-            Button("Working...") {}
+            Button(localized("Working...")) {}
                 .disabled(true)
         } else {
-            Button("Download") {
+            Button(localized("Download")) {
                 manager.install(selectedModel, source: source, customURL: customURL)
             }
         }
@@ -227,8 +227,8 @@ struct SemanticModelSettingsView: View {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
         panel.directoryURL = storageURL
-        panel.prompt = "Choose"
-        panel.message = "Choose where Seeker stores downloaded semantic models"
+        panel.prompt = localized("Choose")
+        panel.message = localized("Choose where Seeker stores downloaded semantic models")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let path = url.standardizedFileURL.path
         guard path != storageURL.standardizedFileURL.path else { return }

@@ -105,7 +105,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         let cached = directory.appendingPathComponent(try VideoSummaryCache.key(for: url)).appendingPathExtension("json")
         try Data("broken".utf8).write(to: cached)
         let recovered = try await VideoSummaryService.generate(url: url, cache: cache)
-        XCTAssertTrue(recovered.warnings.contains { $0.contains("cached summary could not be read") })
+        XCTAssertTrue(recovered.warnings.contains { if case .cacheRead = $0 { true } else { false } })
         let forced = try await VideoSummaryService.generate(url: url, cache: cache, useCache: false)
         XCTAssertTrue(forced.warnings.isEmpty)
     }
@@ -135,6 +135,31 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         } catch is CancellationError {}
     }
 
+    func testCachedWarningDetailsAndLegacyLanguageHandling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let cache = VideoSummaryCache(directory: fixture.root)
+        let summary = VideoSummary(
+            duration: 10, frames: [.init(seconds: 1, image: try image(.pattern(3)))],
+            warnings: [.samples(failed: 1, total: 4, detail: "decoder error")]
+        )
+        try await cache.store(summary, key: "test")
+        let restored = try await cache.load(key: "test")
+        XCTAssertEqual(restored?.warnings, summary.warnings)
+
+        let url = fixture.root.appendingPathComponent("test.json")
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        legacy.removeValue(forKey: "warningDetails")
+        legacy["warnings"] = ["previous language"]
+        try JSONSerialization.data(withJSONObject: legacy).write(to: url)
+        let outdated = try await cache.load(key: "test")
+        XCTAssertNil(outdated)
+        legacy["warnings"] = [String]()
+        try JSONSerialization.data(withJSONObject: legacy).write(to: url)
+        let reusable = try await cache.load(key: "test")
+        XCTAssertEqual(reusable?.frames.count, 1)
+    }
+
     func testCacheBudgetAndWriteFailures() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
@@ -152,7 +177,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
             url: url, cache: VideoSummaryCache(directory: blocked), useCache: false
         )
         XCTAssertFalse(result.frames.isEmpty)
-        XCTAssertTrue(result.warnings.contains { $0.contains("could not be cached") })
+        XCTAssertTrue(result.warnings.contains { if case .cacheWrite = $0 { true } else { false } })
     }
 
     func testClearingSummaryCacheRemovesOnlyRegularJSONFilesAndCanRepopulate() async throws {
@@ -239,10 +264,10 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         await model.refresh()
         XCTAssertNil(model.bytes)
         XCTAssertTrue(model.sizeUnavailable)
-        XCTAssertTrue(model.errorMessage?.contains("Could not read") == true)
+        XCTAssertTrue(model.errorMessage?.hasPrefix(localized("Could not read the video summary cache size: %@", "")) == true)
         await model.clear()
         XCTAssertFalse(model.isClearing)
-        XCTAssertTrue(model.errorMessage?.contains("Could not clear") == true)
+        XCTAssertTrue(model.errorMessage?.hasPrefix(localized("Could not clear the video summary cache: %@", "")) == true)
         XCTAssertEqual(try Data(contentsOf: blocked), Data("preserve".utf8))
     }
 
@@ -298,7 +323,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         await first.value
         XCTAssertNil(model.summary)
         XCTAssertNotNil(model.message)
-        XCTAssertNotEqual(model.message, "Generation cancelled.")
+        XCTAssertNotEqual(model.message, localized("Generation cancelled."))
         XCTAssertFalse(model.isGenerating)
     }
 
@@ -370,7 +395,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         let result = try await VideoSummaryService.generate(url: mkv, cache: cache)
         XCTAssertEqual(result.duration, 8, accuracy: 0.1)
         XCTAssertGreaterThanOrEqual(result.frames.count, 2)
-        XCTAssertTrue(result.warnings.isEmpty, result.warnings.joined(separator: "\n"))
+        XCTAssertTrue(result.warnings.isEmpty, result.warnings.map(\.message).joined(separator: "\n"))
         XCTAssertTrue(result.frames.allSatisfy { $0.seconds >= 2 && $0.seconds < 8 })
         XCTAssertTrue(result.frames.allSatisfy { max($0.image.width, $0.image.height) <= 480 })
         XCTAssertEqual(try Data(contentsOf: mkv), original)
@@ -381,7 +406,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         try FileManager.default.copyItem(at: mkv, to: nonNativeCodec)
         let fallback = try await VideoSummaryService.generate(url: nonNativeCodec, cache: cache)
         XCTAssertFalse(fallback.frames.isEmpty)
-        XCTAssertTrue(fallback.warnings.contains { $0.contains("FFmpeg was used instead") })
+        XCTAssertTrue(fallback.warnings.contains { if case .decoderFallback = $0 { true } else { false } })
         do {
             _ = try await VideoSummaryService.generate(
                 url: nonNativeCodec, cache: cache, useCache: false, ffmpegSearchDirectories: []
@@ -436,7 +461,7 @@ final class VideoSummaryTests: XCTestCase, @unchecked Sendable {
         state.openVideoSummary(for: second)
         XCTAssertEqual(state.videoSummaryRequest?.url, second)
         let window = NSWindow()
-        window.title = "Video Summary"
+        window.title = localized("Video Summary")
         XCTAssertTrue(AppDelegate.isHelperWindow(window))
         XCTAssertFalse(AppDelegate.isTriageWindow(window))
     }

@@ -88,7 +88,7 @@ struct BatchRenameView: View {
                 .font(.system(size: 16))
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Batch Rename")
+                Text(localized("Batch Rename"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(itemCountText)
                     .font(.system(size: 10))
@@ -102,8 +102,8 @@ struct BatchRenameView: View {
             }
             .buttonStyle(.borderless)
             .disabled(isApplying)
-            .help("Close Batch Rename")
-            .accessibilityLabel("Close Batch Rename")
+            .help(localized("Close Batch Rename"))
+            .accessibilityLabel(localized("Close Batch Rename"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -127,15 +127,15 @@ struct BatchRenameView: View {
 
     private var extensionFilter: some View {
         HStack(spacing: 8) {
-            Text("Extensions")
+            Text(localized("Extensions"))
                 .font(.system(size: 11))
                 .frame(width: 70, alignment: .trailing)
-            TextField("All extensions (e.g. jpg, png)", text: Binding(
+            TextField(localized("All extensions (e.g. jpg, png)"), text: Binding(
                 get: { renamer.extensionFilter },
                 set: { renamer.extensionFilter = $0; refresh() }
             ))
             .modifier(RenameTextFieldStyle())
-            .accessibilityLabel("Extension Filter")
+            .accessibilityLabel(localized("Extension Filter"))
             if !renamer.extensionFilter.isEmpty {
                 Button {
                     renamer.extensionFilter = ""
@@ -145,7 +145,7 @@ struct BatchRenameView: View {
                 }
                 .buttonStyle(.borderless)
                 .foregroundColor(.secondary)
-                .help("Clear Extension Filter")
+                .help(localized("Clear Extension Filter"))
             }
         }
         .padding(.horizontal, 14)
@@ -166,14 +166,14 @@ struct BatchRenameView: View {
         )
 
         return HStack(spacing: 8) {
-            Toggle("Rename all files in current directory", isOn: selection)
+            Toggle(localized("Rename all files in current directory"), isOn: selection)
                 .labelsHidden()
                 .toggleStyle(.checkbox)
                 .frame(width: 70, alignment: .trailing)
             Button {
                 selection.wrappedValue.toggle()
             } label: {
-                Text("Rename all files in current directory")
+                Text(localized("Rename all files in current directory"))
             }
             .buttonStyle(.plain)
             .padding(.leading, 6)
@@ -185,15 +185,15 @@ struct BatchRenameView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .help(selectedURLs.isEmpty
-            ? "No selection; all files in the current directory are included."
-            : "Switch between the selected items and all files directly in the current directory.")
+            ? localized("No selection; all files in the current directory are included.")
+            : localized("Switch between the selected items and all files directly in the current directory."))
     }
 
     private var itemCountText: String {
         let count = renamer.filteredURLs.count
         let total = renamer.urls.count
-        let itemText = "\(count) item\(count == 1 ? "" : "s")"
-        return count == total ? itemText : "\(itemText) of \(total)"
+        let itemText = localized(count == 1 ? "%@ item" : "%@ items", count)
+        return count == total ? itemText : localized("%@ of %@", itemText, total)
     }
 
     // MARK: - Options per mode
@@ -210,24 +210,24 @@ struct BatchRenameView: View {
     private var findReplaceOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Find")
+                Text(localized("Find"))
                     .font(.system(size: 11))
                     .frame(width: 70, alignment: .trailing)
-                TextField(renamer.useRegex ? "regular expression" : "text to find", text: Binding(
+                TextField(renamer.useRegex ? localized("regular expression") : localized("text to find"), text: Binding(
                     get: { renamer.find }, set: { renamer.find = $0; refresh() }
                 ))
                 .modifier(RenameTextFieldStyle())
-                .accessibilityLabel("Find")
+                .accessibilityLabel(localized("Find"))
                 .focused($isFindFocused)
             }
-            labeledField("Replace", text: Binding(
+            labeledField(localized("Replace"), text: Binding(
                 get: { renamer.replacement }, set: { renamer.replacement = $0; refresh() }
-            ), placeholder: "replacement")
+            ), placeholder: localized("replacement"))
             HStack(spacing: 16) {
-                Toggle("Ignore case", isOn: Binding(
+                Toggle(localized("Ignore case"), isOn: Binding(
                     get: { renamer.ignoreCase }, set: { renamer.ignoreCase = $0; refresh() }
                 ))
-                Toggle("Regular expression", isOn: Binding(
+                Toggle(localized("Regular expression"), isOn: Binding(
                     get: { renamer.useRegex }, set: { renamer.useRegex = $0; refresh() }
                 ))
             }
@@ -236,7 +236,7 @@ struct BatchRenameView: View {
             .padding(.leading, 78)
 
             if renamer.useRegex {
-                Text("Use $1, $2… for capture groups. Zero-pad with ${1:02d} (e.g. \"1\" → \"01\").")
+                Text(localized("Use $1, $2… for capture groups. Zero-pad with ${1:02d} (e.g. \"1\" → \"01\")."))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -247,14 +247,14 @@ struct BatchRenameView: View {
 
     private var sequenceOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            labeledField("Prefix", text: Binding(
+            labeledField(localized("Prefix"), text: Binding(
                 get: { renamer.prefix }, set: { renamer.prefix = $0; refresh() }
-            ), placeholder: "optional")
-            labeledField("Suffix", text: Binding(
+            ), placeholder: localized("optional"))
+            labeledField(localized("Suffix"), text: Binding(
                 get: { renamer.suffix }, set: { renamer.suffix = $0; refresh() }
-            ), placeholder: "optional (before extension)")
+            ), placeholder: localized("optional (before extension)"))
             HStack(spacing: 8) {
-                Text("Start at")
+                Text(localized("Start at"))
                     .font(.system(size: 11))
                     .frame(width: 70, alignment: .trailing)
                 Stepper(value: Binding(
@@ -265,7 +265,7 @@ struct BatchRenameView: View {
                         .font(.system(size: 11))
                         .monospacedDigit()
                 }
-                Text("Numbers are zero-padded to the same width.")
+                Text(localized("Numbers are zero-padded to the same width."))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
@@ -275,14 +275,14 @@ struct BatchRenameView: View {
     private var exifOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Date format")
+                Text(localized("Date format"))
                     .font(.system(size: 11))
                     .frame(width: 70, alignment: .trailing)
                 TextField("yyyy-MM-dd", text: Binding(
                     get: { renamer.dateFormat }, set: { renamer.dateFormat = $0; refresh() }
                 ))
                 .modifier(RenameTextFieldStyle())
-                .accessibilityLabel("Date format")
+                .accessibilityLabel(localized("Date format"))
                 .frame(maxWidth: 180)
             }
             HStack(spacing: 6) {
@@ -294,7 +294,7 @@ struct BatchRenameView: View {
             }
             .padding(.leading, 84)
             HStack(spacing: 8) {
-                Text("Separator")
+                Text(localized("Separator"))
                     .font(.system(size: 11))
                     .frame(width: 70, alignment: .trailing)
                 Toggle("", isOn: Binding(
@@ -302,20 +302,20 @@ struct BatchRenameView: View {
                 ))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .accessibilityLabel("Use separator")
+                .accessibilityLabel(localized("Use separator"))
                 TextField("-", text: Binding(
                     get: { renamer.separator }, set: { renamer.separator = $0; refresh() }
                 ))
                 .modifier(RenameTextFieldStyle())
-                .accessibilityLabel("Separator")
+                .accessibilityLabel(localized("Separator"))
                 .frame(width: 50)
                 .disabled(!renamer.useSeparator)
-                Text("date \(renamer.useSeparator ? renamer.separator : "")sequence")
+                Text(localized("date %@sequence", renamer.useSeparator ? renamer.separator : ""))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
             HStack(spacing: 8) {
-                Text("Start at")
+                Text(localized("Start at"))
                     .font(.system(size: 11))
                     .frame(width: 70, alignment: .trailing)
                 Stepper(value: Binding(
@@ -328,12 +328,12 @@ struct BatchRenameView: View {
                 }
                 if renamer.isLoadingDates {
                     ProgressView().controlSize(.small)
-                    Text("Reading dates\u{2026}")
+                    Text(localized("Reading dates…"))
                         .font(.system(size: 10))
                         .foregroundColor(.secondary)
                 }
             }
-            Text("Date is read from the image's EXIF capture time, or the file's creation date if there is no EXIF.")
+            Text(localized("Date is read from the image's EXIF capture time, or the file's creation date if there is no EXIF."))
                 .font(.system(size: 10))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -399,10 +399,10 @@ struct BatchRenameView: View {
                 .font(.system(size: 10))
                 .foregroundColor(.secondary)
             Spacer()
-            Button("Cancel") { close() }
+            Button(localized("Cancel")) { close() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(isApplying)
-            Button(isApplying ? "Renaming\u{2026}" : "Rename") { apply() }
+            Button(isApplying ? localized("Renaming…") : localized("Rename")) { apply() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(isApplying || !renamer.canApply)
         }
@@ -411,13 +411,13 @@ struct BatchRenameView: View {
     }
 
     private var summary: String {
-        if renamer.isPreviewLoading { return "Updating preview\u{2026}" }
+        if renamer.isPreviewLoading { return localized("Updating preview…") }
         let changed = previews.filter { $0.changed }.count
-        let errors = previews.filter { $0.error != nil }.count
+        let errors = previews.filter { $0.errorKey != nil }.count
         if errors > 0 {
-            return "\(changed) to rename \u{00B7} \(errors) problem\(errors == 1 ? "" : "s")"
+            return localized(errors == 1 ? "%@ to rename · %@ problem" : "%@ to rename · %@ problems", changed, errors)
         }
-        return "\(changed) of \(previews.count) will be renamed"
+        return localized("%@ of %@ will be renamed", changed, previews.count)
     }
 
     // MARK: - Actions
@@ -439,10 +439,10 @@ struct BatchRenameView: View {
             isApplying = false
             if !result.errors.isEmpty {
                 let alert = NSAlert()
-                alert.messageText = "Some files could not be renamed"
+                alert.messageText = localized("Some files could not be renamed")
                 alert.informativeText = result.errors.prefix(10).joined(separator: "\n")
                 alert.alertStyle = .warning
-                alert.addButton(withTitle: "OK")
+                alert.addButton(withTitle: localized("OK"))
                 alert.runModal()
             }
             if !result.renamed.isEmpty {

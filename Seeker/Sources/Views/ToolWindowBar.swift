@@ -11,7 +11,7 @@ struct ToolWindowBar: View {
             VStack(spacing: 0) {
                 Divider()
                 HStack(spacing: 10) {
-                    Text("Tools")
+                    Text(localized("Tools"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ScrollView(.horizontal) {
@@ -30,7 +30,7 @@ struct ToolWindowBar: View {
                                 .controlSize(.small)
                                 .help(entry.help)
                                 .accessibilityLabel(entry.label)
-                                .accessibilityHint("Bring the existing tool window to the front")
+                                .accessibilityHint(localized("Bring the existing tool window to the front"))
                             }
                         }
                         .padding(.vertical, 4)

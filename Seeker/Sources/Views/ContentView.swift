@@ -170,104 +170,104 @@ struct ContentView: View {
         let explorer = appState.activeExplorer
         let palette = ThemePalette(style: theme.interfaceStyle, colorScheme: colorScheme)
         return HStack(spacing: 4) {
-            ExplorerCommandButton(icon: "folder.badge.plus", title: "New") {
+            ExplorerCommandButton(icon: "folder.badge.plus", title: localized("New")) {
                 explorer.createNewFolder()
             }
 
             ToolbarSep()
 
-            ExplorerCommandButton(icon: "scissors", title: "Cut", disabled: !explorer.hasSelection) {
+            ExplorerCommandButton(icon: "scissors", title: localized("Cut"), disabled: !explorer.hasSelection) {
                 explorer.cutSelected()
             }
-            ExplorerCommandButton(icon: "doc.on.doc", title: "Copy", disabled: !explorer.hasSelection) {
+            ExplorerCommandButton(icon: "doc.on.doc", title: localized("Copy"), disabled: !explorer.hasSelection) {
                 explorer.copySelected()
             }
-            ExplorerCommandButton(icon: "doc.on.clipboard", title: "Paste", disabled: !explorer.canPaste) {
+            ExplorerCommandButton(icon: "doc.on.clipboard", title: localized("Paste"), disabled: !explorer.canPaste) {
                 explorer.paste()
             }
-            ExplorerCommandButton(icon: "link", title: "Link", disabled: !explorer.canPasteSymbolicLink) {
+            ExplorerCommandButton(icon: "link", title: localized("Link"), disabled: !explorer.canPasteSymbolicLink) {
                 explorer.pasteSymbolicLink()
             }
-            ExplorerCommandButton(icon: "character.cursor.ibeam", title: "Rename", disabled: explorer.selectedFile == nil) {
+            ExplorerCommandButton(icon: "character.cursor.ibeam", title: localized("Rename"), disabled: explorer.selectedFile == nil) {
                 if let file = explorer.selectedFile { explorer.beginRename(file) }
             }
-            ExplorerCommandButton(icon: "square.and.arrow.up", title: "Share", disabled: !explorer.hasSelection) {
+            ExplorerCommandButton(icon: "square.and.arrow.up", title: localized("Share"), disabled: !explorer.hasSelection) {
                 let picker = NSSharingServicePicker(items: explorer.effectiveSelection.map(\.url))
                 if let window = NSApp.keyWindow, let contentView = window.contentView {
                     picker.show(relativeTo: .zero, of: contentView, preferredEdge: .minY)
                 }
             }
-            ExplorerCommandButton(icon: "trash", title: "Delete", disabled: !explorer.hasSelection) {
+            ExplorerCommandButton(icon: "trash", title: localized("Delete"), disabled: !explorer.hasSelection) {
                 explorer.trashSelected()
             }
 
             ToolbarSep()
 
-            ExplorerCommandButton(icon: "film.stack", title: "Summary", disabled: !appState.canOpenVideoSummary) {
+            ExplorerCommandButton(icon: "film.stack", title: localized("Summary"), disabled: !appState.canOpenVideoSummary) {
                 appState.openVideoSummary()
             }
 
             Menu {
-                Picker("Sort by", selection: Binding(
+                Picker(localized("Sort by"), selection: Binding(
                     get: { explorer.sortOrder },
                     set: { explorer.sortOrder = $0; explorer.resort() }
                 )) {
                     ForEach(FileExplorerViewModel.SortOrder.allCases, id: \.self) { order in
-                        Text(order.rawValue).tag(order)
+                        Text(localized(order.rawValue)).tag(order)
                     }
                 }
                 Divider()
-                Button(explorer.sortAscending ? "Descending" : "Ascending") {
+                Button(explorer.sortAscending ? localized("Descending") : localized("Ascending")) {
                     explorer.sortAscending.toggle()
                     explorer.resort()
                 }
             } label: {
-                Label("Sort", systemImage: "arrow.up.arrow.down")
+                Label(localized("Sort"), systemImage: "arrow.up.arrow.down")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
 
             Menu {
-                Button("Details") { explorer.viewMode = .list }
-                Button("Icons") { explorer.viewMode = .icons }
-                Button("Columns") { explorer.viewMode = .columns }
+                Button(localized("Details")) { explorer.viewMode = .list }
+                Button(localized("Icons")) { explorer.viewMode = .icons }
+                Button(localized("Columns")) { explorer.viewMode = .columns }
                 Divider()
-                Button(explorer.showHiddenFiles ? "Hide hidden items" : "Show hidden items") {
+                Button(explorer.showHiddenFiles ? localized("Hide hidden items") : localized("Show hidden items")) {
                     explorer.showHiddenFiles.toggle()
                     explorer.loadFiles()
                 }
-                Button(appState.showInfoPanel ? "Hide details pane" : "Show details pane") {
+                Button(appState.showInfoPanel ? localized("Hide details pane") : localized("Show details pane")) {
                     withAnimation { appState.showInfoPanel.toggle() }
                 }
             } label: {
-                Label("View", systemImage: "rectangle.grid.1x2")
+                Label(localized("View"), systemImage: "rectangle.grid.1x2")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
 
             Menu {
-                Button("New File") { explorer.createNewFile() }
-                Button("Open Terminal Here") { SystemTerminal.open(at: explorer.currentURL) }
-                Button("Edit Metadata") { appState.openMetadataEditor() }
+                Button(localized("New File")) { explorer.createNewFile() }
+                Button(localized("Open Terminal Here")) { SystemTerminal.open(at: explorer.currentURL) }
+                Button(localized("Edit Metadata")) { appState.openMetadataEditor() }
                     .disabled(!explorer.hasEditableMetadataSelection)
-                Button("Batch Rename") { appState.openBatchRename() }
+                Button(localized("Batch Rename")) { appState.openBatchRename() }
                     .disabled(!explorer.hasSelection)
                 if explorer.canRestoreFromTrash {
-                    Button("Put Back") { explorer.restoreSelectedFromTrash() }
+                    Button(localized("Put Back")) { explorer.restoreSelectedFromTrash() }
                 }
                 Divider()
-                Button("Copy to Other Pane") { appState.copyToOtherPane() }
+                Button(localized("Copy to Other Pane")) { appState.copyToOtherPane() }
                     .disabled(!appState.showDualPane || !explorer.hasSelection)
-                Button("Move to Other Pane") { appState.moveToOtherPane() }
+                Button(localized("Move to Other Pane")) { appState.moveToOtherPane() }
                     .disabled(!appState.showDualPane || !explorer.hasSelection)
-                Button("Swap Panes") { appState.swapPanes() }
+                Button(localized("Swap Panes")) { appState.swapPanes() }
                     .disabled(!appState.showDualPane)
                 Divider()
-                Button("Search") { appState.openSearch() }
-                Button("Find Duplicates") { appState.openDuplicateFinder() }
-                Button("Compare Folders") { appState.openDirectoryCompare() }
+                Button(localized("Search")) { appState.openSearch() }
+                Button(localized("Find Duplicates")) { appState.openDuplicateFinder() }
+                Button(localized("Compare Folders")) { appState.openDirectoryCompare() }
                     .disabled(!appState.canCompareDirectories)
-                Button("Semantic Image Search") { appState.openSemanticSearch() }
+                Button(localized("Semantic Image Search")) { appState.openSemanticSearch() }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: 24, height: 24)
@@ -284,7 +284,7 @@ struct ContentView: View {
 
             ExplorerCommandButton(
                 icon: appState.showDualPane ? "rectangle.split.2x1.fill" : "rectangle.split.2x1",
-                title: "Panes",
+                title: localized("Panes"),
                 isActive: appState.showDualPane
             ) {
                 withAnimation(.easeInOut(duration: 0.15)) { appState.showDualPane.toggle() }
@@ -300,18 +300,18 @@ struct ContentView: View {
         HStack(spacing: 0) {
             // Left group: sidebar + navigation
             HStack(spacing: 2) {
-                ToolbarBtn(icon: "sidebar.left", isActive: appState.showFavorites, tip: "Favorites") {
+                ToolbarBtn(icon: "sidebar.left", isActive: appState.showFavorites, tip: localized("Favorites")) {
                     withAnimation(.easeInOut(duration: 0.15)) { appState.showFavorites.toggle() }
                 }
 
                 ToolbarSep()
 
-                ToolbarBtn(icon: "chevron.left", tip: "Back") {
+                ToolbarBtn(icon: "chevron.left", tip: localized("Back")) {
                     appState.activeExplorer.goBack()
                 }
                 .disabled(!appState.activeExplorer.canGoBack)
 
-                ToolbarBtn(icon: "chevron.right", tip: "Forward") {
+                ToolbarBtn(icon: "chevron.right", tip: localized("Forward")) {
                     appState.activeExplorer.goForward()
                 }
                 .disabled(!appState.activeExplorer.canGoForward)
@@ -327,23 +327,23 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 // Group 4: general file operations
                 HStack(spacing: 2) {
-                    ToolbarBtn(icon: "folder.badge.plus", tip: "New Folder") {
+                    ToolbarBtn(icon: "folder.badge.plus", tip: localized("New Folder")) {
                         appState.activeExplorer.createNewFolder()
                     }
 
-                    ToolbarBtn(icon: "doc.badge.plus", tip: "New File") {
+                    ToolbarBtn(icon: "doc.badge.plus", tip: localized("New File")) {
                         appState.activeExplorer.createNewFile()
                     }
 
                     FavoriteToolbarBtn(appState: appState)
 
-                    ToolbarBtn(icon: "terminal", tip: "Open Terminal") {
+                    ToolbarBtn(icon: "terminal", tip: localized("Open Terminal")) {
                         SystemTerminal.open(at: appState.activeExplorer.currentURL)
                     }
 
                     ToolbarBtn(
                         icon: "info.circle",
-                        tip: "Edit Metadata (\u{2318}I)"
+                        tip: localized("Edit Metadata (⌘I)")
                     ) {
                         appState.openMetadataEditor()
                     }
@@ -352,7 +352,7 @@ struct ContentView: View {
 
                     ToolbarBtn(
                         icon: "character.cursor.ibeam",
-                        tip: "Batch Rename (\u{2318}\u{21E7}R)"
+                        tip: localized("Batch Rename (⌘⇧R)")
                     ) {
                         appState.openBatchRename()
                     }
@@ -360,7 +360,7 @@ struct ContentView: View {
 
                     ShareToolbarBtn(appState: appState)
 
-                    ToolbarBtn(icon: "trash", tip: "Delete") {
+                    ToolbarBtn(icon: "trash", tip: localized("Delete")) {
                         appState.activeExplorer.trashSelected()
                     }
                     .disabled(!appState.activeExplorer.hasSelection)
@@ -371,17 +371,17 @@ struct ContentView: View {
 
                 // Group 1: pane transfer
                 HStack(spacing: 2) {
-                    ToolbarBtn(icon: "doc.on.doc", tip: "Copy to Other Pane (F5)") {
+                    ToolbarBtn(icon: "doc.on.doc", tip: localized("Copy to Other Pane (F5)")) {
                         appState.copyToOtherPane()
                     }
                     .disabled(!appState.showDualPane || !appState.activeExplorer.hasSelection)
 
-                    ToolbarBtn(icon: "arrow.right.doc.on.clipboard", tip: "Move to Other Pane (F6)") {
+                    ToolbarBtn(icon: "arrow.right.doc.on.clipboard", tip: localized("Move to Other Pane (F6)")) {
                         appState.moveToOtherPane()
                     }
                     .disabled(!appState.showDualPane || !appState.activeExplorer.hasSelection)
 
-                    ToolbarBtn(icon: "arrow.left.arrow.right", tip: "Swap Panes") {
+                    ToolbarBtn(icon: "arrow.left.arrow.right", tip: localized("Swap Panes")) {
                         appState.swapPanes()
                     }
                     .disabled(!appState.showDualPane)
@@ -394,7 +394,7 @@ struct ContentView: View {
                 HStack(spacing: 2) {
                     ToolbarBtn(
                         icon: "magnifyingglass",
-                        tip: "Search (\u{2318}F)"
+                        tip: localized("Search (⌘F)")
                     ) {
                         appState.openSearch()
                     }
@@ -402,27 +402,27 @@ struct ContentView: View {
 
                     ToolbarBtn(
                         icon: "photo.stack",
-                        tip: "Find Visually Similar Images"
+                        tip: localized("Find Visually Similar Images")
                     ) {
                         appState.openSimilarImageSearch()
                     }
                     .disabled(!appState.activeExplorer.canOpenSimilarImageSearch)
 
-                    ToolbarBtn(icon: "film.stack", tip: "Generate Video Summary") {
+                    ToolbarBtn(icon: "film.stack", tip: localized("Generate Video Summary")) {
                         appState.openVideoSummary()
                     }
                     .disabled(!appState.canOpenVideoSummary)
 
                     ToolbarBtn(
                         icon: "brain",
-                        tip: "Semantic Image Search"
+                        tip: localized("Semantic Image Search")
                     ) {
                         appState.openSemanticSearch()
                     }
 
                     ToolbarBtn(
                         icon: "doc.on.doc",
-                        tip: "Find Duplicates (\u{2318}\u{21E7}D)"
+                        tip: localized("Find Duplicates (⌘⇧D)")
                     ) {
                         appState.openDuplicateFinder()
                     }
@@ -430,7 +430,7 @@ struct ContentView: View {
 
                     ToolbarBtn(
                         icon: "doc.on.doc.fill",
-                        tip: "Find Duplicates Across Panes (\u{2318}\u{2325}D)"
+                        tip: localized("Find Duplicates Across Panes (⌘⌥D)")
                     ) {
                         appState.openDuplicateFinderAcrossPanes()
                     }
@@ -439,7 +439,7 @@ struct ContentView: View {
 
                     ToolbarBtn(
                         icon: "arrow.left.arrow.right.square",
-                        tip: "Compare Folders (\u{2318}\u{21E7}K)"
+                        tip: localized("Compare Folders (⌘⇧K)")
                     ) {
                         appState.openDirectoryCompare()
                     }
@@ -452,11 +452,11 @@ struct ContentView: View {
 
                 // Group 3: view toggles
                 HStack(spacing: 2) {
-                    ToolbarBtn(icon: "rectangle.split.2x1", isActive: appState.showDualPane, tip: "Dual Pane") {
+                    ToolbarBtn(icon: "rectangle.split.2x1", isActive: appState.showDualPane, tip: localized("Dual Pane")) {
                         withAnimation(.easeInOut(duration: 0.15)) { appState.showDualPane.toggle() }
                     }
 
-                    ToolbarBtn(icon: "sidebar.right", isActive: appState.showInfoPanel, tip: "Info Panel") {
+                    ToolbarBtn(icon: "sidebar.right", isActive: appState.showInfoPanel, tip: localized("Info Panel")) {
                         withAnimation(.easeInOut(duration: 0.15)) { appState.showInfoPanel.toggle() }
                     }
                 }
@@ -597,7 +597,7 @@ struct ShareToolbarBtn: View {
         .buttonStyle(.borderless)
         .disabled(!hasSelection)
         .onHover { hovering = $0 }
-        .help("Share")
+        .help(localized("Share"))
         .animation(.easeInOut(duration: 0.1), value: hovering)
     }
 }
@@ -633,7 +633,7 @@ struct FavoriteToolbarBtn: View {
                 )
         }
         .buttonStyle(.borderless)
-        .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
+        .help(isFavorite ? localized("Remove from Favorites") : localized("Add to Favorites"))
         .onHover { hovering = $0 }
         .animation(.easeInOut(duration: 0.1), value: hovering)
         .animation(.easeInOut(duration: 0.1), value: isFavorite)

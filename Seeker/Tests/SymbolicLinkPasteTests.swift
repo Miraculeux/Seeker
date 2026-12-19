@@ -197,7 +197,7 @@ final class SymbolicLinkPasteTests: XCTestCase {
         model.pasteSymbolicLink()
 
         XCTAssertTrue(model.showError)
-        XCTAssertTrue(model.errorMessage?.contains("Could not create symbolic link") == true)
+        XCTAssertTrue(model.errorMessage?.hasPrefix(localized("Could not create symbolic link: %@", "")) == true)
         XCTAssertTrue(model.undoStack.isEmpty)
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty)
 

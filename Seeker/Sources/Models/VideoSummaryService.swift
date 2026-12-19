@@ -11,9 +11,29 @@ struct VideoSummaryFrame: Sendable, Identifiable {
 }
 
 struct VideoSummary: Sendable {
+    enum Warning: Codable, Sendable, Equatable {
+        case cacheRead(String)
+        case decoderFallback(String)
+        case cacheWrite(String)
+        case samples(failed: Int, total: Int, detail: String)
+
+        var message: String {
+            switch self {
+            case .cacheRead(let detail):
+                localized("The cached summary could not be read and will be regenerated: %@", detail)
+            case .decoderFallback(let detail):
+                localized("The macOS decoder failed; FFmpeg was used instead: %@", detail)
+            case .cacheWrite(let detail):
+                localized("The summary could not be cached: %@", detail)
+            case .samples(let failed, let total, let detail):
+                localized("%@ of %@ samples could not be decoded: %@", failed, total, detail)
+            }
+        }
+    }
+
     let duration: Double
     let frames: [VideoSummaryFrame]
-    var warnings: [String]
+    var warnings: [Warning]
 }
 
 enum VideoSummaryService {
@@ -34,12 +54,12 @@ enum VideoSummaryService {
 
         var errorDescription: String? {
             switch self {
-            case .unsupported: "Choose a supported video file, such as MP4, MOV, M4V, MKV, WebM or AVI."
-            case .invalidVideo: "This file has no readable video track or valid duration."
-            case .noUsableFrames: "No usable summary frames were found. The video may be black, very blurred, or use an unsupported codec."
-            case .imageProcessing: "A video frame could not be analyzed or encoded."
-            case .sourceChanged: "The video changed during generation. Please generate the summary again."
-            case .decodingFailed(let detail): "No video frames could be decoded: \(detail)"
+            case .unsupported: localized("Choose a supported video file, such as MP4, MOV, M4V, MKV, WebM or AVI.")
+            case .invalidVideo: localized("This file has no readable video track or valid duration.")
+            case .noUsableFrames: localized("No usable summary frames were found. The video may be black, very blurred, or use an unsupported codec.")
+            case .imageProcessing: localized("A video frame could not be analyzed or encoded.")
+            case .sourceChanged: localized("The video changed during generation. Please generate the summary again.")
+            case .decodingFailed(let detail): localized("No video frames could be decoded: %@", detail)
             }
         }
     }
@@ -133,7 +153,7 @@ enum VideoSummaryService {
         try Task.checkCancellation()
         guard supports(FileItem(url: url)) else { throw SummaryError.unsupported }
         let key = try VideoSummaryCache.key(for: url)
-        var warnings: [String] = []
+        var warnings: [VideoSummary.Warning] = []
         if useCache {
             do {
                 if let cached = try await cache.load(key: key) {
@@ -146,7 +166,7 @@ enum VideoSummaryService {
             } catch SummaryError.sourceChanged {
                 throw SummaryError.sourceChanged
             } catch {
-                warnings.append("The cached summary could not be read and will be regenerated: \(error.localizedDescription)")
+                warnings.append(.cacheRead(error.localizedDescription))
             }
         }
         var summary: VideoSummary
@@ -166,7 +186,7 @@ enum VideoSummaryService {
                     summary = try await ffmpegSummary(
                         url: url, searchDirectories: ffmpegSearchDirectories, progress: progress
                     )
-                    summary.warnings.append("The macOS decoder failed; FFmpeg was used instead: \(nativeFailure)")
+                    summary.warnings.append(.decoderFallback(nativeFailure))
                 } catch FFmpegVideoBackend.BackendError.missingTools {
                     throw FFmpegVideoBackend.BackendError.missingTools(nativeFailure: nativeFailure)
                 }
@@ -179,7 +199,7 @@ enum VideoSummaryService {
         do {
             try await cache.store(summary, key: key)
         } catch {
-            summary.warnings.append("The summary could not be cached: \(error.localizedDescription)")
+            summary.warnings.append(.cacheWrite(error.localizedDescription))
         }
         summary.warnings.insert(contentsOf: warnings, at: 0)
         try Task.checkCancellation()
@@ -221,7 +241,7 @@ enum VideoSummaryService {
         progress: @escaping @Sendable (Int, Int) async -> Void,
         decode: @escaping @Sendable (Double) async throws -> (image: CGImage, actualTime: CMTime)
     ) async throws -> VideoSummary {
-        var warnings: [String] = []
+        var warnings: [VideoSummary.Warning] = []
         let times = sampleTimes(duration: duration)
         var candidates: [Candidate] = []
         var failures = 0
@@ -254,7 +274,7 @@ enum VideoSummaryService {
             throw SummaryError.noUsableFrames
         }
         if failures > 0 {
-            warnings.append("\(failures) of \(times.count) samples could not be decoded: \(lastFailure)")
+            warnings.append(.samples(failed: failures, total: times.count, detail: lastFailure))
         }
         try Task.checkCancellation()
         return VideoSummary(duration: duration, frames: frames, warnings: warnings)
@@ -324,7 +344,8 @@ actor VideoSummaryCache {
     private struct StoredSummary: Codable {
         let duration: Double
         let frames: [StoredFrame]
-        let warnings: [String]
+        let warningDetails: [VideoSummary.Warning]?
+        let warnings: [String]?
     }
 
     static func key(for url: URL) throws -> String {
@@ -345,6 +366,16 @@ actor VideoSummaryCache {
               !stored.frames.isEmpty, stored.frames.count <= VideoSummaryService.maximumFrames else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        // Legacy warnings were already translated. Only those entries need regenerating.
+        let warnings: [VideoSummary.Warning]
+        if let details = stored.warningDetails {
+            warnings = details
+        } else if let legacy = stored.warnings {
+            guard legacy.isEmpty else { return nil }
+            warnings = []
+        } else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         let frames = try stored.frames.map { frame in
             guard frame.seconds.isFinite, frame.seconds >= 0, frame.seconds <= stored.duration,
                   let source = CGImageSourceCreateWithData(frame.jpeg as CFData, nil),
@@ -353,7 +384,7 @@ actor VideoSummaryCache {
             }
             return VideoSummaryFrame(seconds: frame.seconds, image: image)
         }
-        return VideoSummary(duration: stored.duration, frames: frames, warnings: stored.warnings)
+        return VideoSummary(duration: stored.duration, frames: frames, warnings: warnings)
     }
 
     func currentSizeBytes() throws -> Int64 {
@@ -396,7 +427,7 @@ actor VideoSummaryCache {
             return StoredFrame(seconds: frame.seconds, jpeg: data as Data)
         }
         let data = try JSONEncoder().encode(StoredSummary(
-            duration: summary.duration, frames: frames, warnings: summary.warnings
+            duration: summary.duration, frames: frames, warningDetails: summary.warnings, warnings: nil
         ))
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)

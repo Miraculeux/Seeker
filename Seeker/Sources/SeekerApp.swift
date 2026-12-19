@@ -185,6 +185,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// state when one of them is key.
     static func isHelperWindow(_ window: NSWindow?) -> Bool {
         guard let window else { return false }
+        if ToolWindowRegistry.shared.kind(for: window) != nil { return true }
+        if MainWindowRegistry.shared.appState(for: window) != nil { return false }
         let id = window.identifier?.rawValue ?? ""
         if id.contains("duplicate-finder") || id.contains("directory-compare")
             || id.contains("file-search") || id.contains("similar-images")
@@ -192,21 +194,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             || id.contains("video-summary") {
             return true
         }
-        return window.title == "Find Duplicates" || window.title == "Compare Folders"
-            || window.title == "Search" || window.title == "Similar Images"
-            || window.title == "Semantic Search" || window.title == "Sync Folders"
-            || window.title == "Video Summary"
+        return window.title == localized("Find Duplicates") || window.title == localized("Compare Folders")
+            || window.title == localized("Search") || window.title == localized("Similar Images")
+            || window.title == localized("Semantic Search") || window.title == localized("Sync Folders")
+            || window.title == localized("Video Summary")
     }
 
     static func isTriageWindow(_ window: NSWindow?) -> Bool {
         guard let window else { return false }
+        if let kind = ToolWindowRegistry.shared.kind(for: window) {
+            return [.duplicates, .compare, .similarImages, .semanticSearch].contains(kind)
+        }
+        if MainWindowRegistry.shared.appState(for: window) != nil { return false }
         let id = window.identifier?.rawValue ?? ""
         if id.contains("duplicate-finder") || id.contains("directory-compare")
             || id.contains("similar-images") || id.contains("semantic-search") {
             return true
         }
-        return window.title == "Find Duplicates" || window.title == "Compare Folders"
-            || window.title == "Similar Images" || window.title == "Semantic Search"
+        return window.title == localized("Find Duplicates") || window.title == localized("Compare Folders")
+            || window.title == localized("Similar Images") || window.title == localized("Semantic Search")
     }
 
     nonisolated func applicationDidFinishLaunching(_ notification: Notification) {
@@ -229,12 +235,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let hasAccess = (try? FileManager.default.contentsOfDirectory(atPath: testURL.path)) != nil
         if !hasAccess {
             let alert = NSAlert()
-            alert.messageText = "Full Disk Access Required"
-            alert.informativeText = "Seeker needs Full Disk Access to browse all files and folders, including Trash.\n\nGo to System Settings → Privacy & Security → Full Disk Access and enable Seeker."
+            alert.messageText = localized("Full Disk Access Required")
+            alert.informativeText = localized("Seeker needs Full Disk Access to browse all files and folders, including Trash.\n\nGo to System Settings → Privacy & Security → Full Disk Access and enable Seeker.")
             alert.alertStyle = .informational
-            alert.addButton(withTitle: "Open System Settings")
-            alert.addButton(withTitle: "Don't Ask Again")
-            alert.addButton(withTitle: "Later")
+            alert.addButton(withTitle: localized("Open System Settings"))
+            alert.addButton(withTitle: localized("Don't Ask Again"))
+            alert.addButton(withTitle: localized("Later"))
             let response = alert.runModal()
             if response == .alertFirstButtonReturn {
                 UserDefaults.standard.set(true, forKey: "hasPromptedFullDiskAccess")
@@ -732,6 +738,7 @@ private struct MainWindowRoot: View {
             .environment(appState)
             .environment(AppTheme.shared)
             .appThemeRoot()
+            .environment(\.locale, Localization.shared.language.locale)
             .focusedSceneValue(\.seekerAppState, appState)
             .background(MainWindowRegistrationView(appState: appState))
             .onAppear {
@@ -819,6 +826,7 @@ private struct HelperWindowRoot<Content: View>: View {
             .environment(sourceAppState)
             .environment(AppTheme.shared)
             .appThemeRoot()
+            .environment(\.locale, Localization.shared.language.locale)
             .focusedSceneValue(\.seekerAppState, sourceAppState)
             .onPreferenceChange(ToolWindowURLsKey.self) { toolURLs = $0 ?? [] }
             .background(ToolWindowRegistrationView(
@@ -864,7 +872,7 @@ struct SeekerApp: App {
         // Standalone duplicate-finder window. Non-modal so the user can
         // click "Open in new tab" on a row, switch to the main window,
         // inspect the file, and come back to keep triaging.
-        WindowGroup("Find Duplicates", id: "duplicate-finder", for: DuplicateFinderWindowRequest.self) { $request in
+        WindowGroup(localized("Find Duplicates"), id: "duplicate-finder", for: DuplicateFinderWindowRequest.self) { $request in
             HelperWindowRoot(kind: .duplicates, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 DuplicateFinderView(rootURLs: request.flatMap { $0.rootURLs.isEmpty ? nil : $0.rootURLs }
                     ?? [source.activeExplorer.currentURL])
@@ -875,7 +883,7 @@ struct SeekerApp: App {
 
         // Standalone folder-compare window. Two directories diffed by
         // file name; lives in its own window like the duplicate finder.
-        WindowGroup("Compare Folders", id: "directory-compare", for: DirectoryCompareWindowRequest.self) { $request in
+        WindowGroup(localized("Compare Folders"), id: "directory-compare", for: DirectoryCompareWindowRequest.self) { $request in
             HelperWindowRoot(kind: .compare, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 let dirs = request?.directories
                 if let dirs, dirs.count == 2 {
@@ -884,9 +892,9 @@ struct SeekerApp: App {
                     DirectoryCompareView(dirA: pair.0, dirB: pair.1)
                 } else {
                     ContentUnavailableView(
-                        "Choose Two Folders",
+                        localized("Choose Two Folders"),
                         systemImage: "folder.badge.questionmark",
-                        description: Text("Open two different folders in the panes, then create this window again.")
+                        description: Text(localized("Open two different folders in the panes, then create this window again."))
                     )
                     .frame(minWidth: 640, minHeight: 420)
                 }
@@ -896,7 +904,7 @@ struct SeekerApp: App {
         .commandsRemoved()
 
         // Standalone recursive search window.
-        WindowGroup("Search", id: "file-search", for: FileSearchWindowRequest.self) { $request in
+        WindowGroup(localized("Search"), id: "file-search", for: FileSearchWindowRequest.self) { $request in
             HelperWindowRoot(kind: .search, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 FileSearchView(
                     root: request?.root ?? source.activeExplorer.currentURL,
@@ -907,7 +915,7 @@ struct SeekerApp: App {
         .windowResizability(.contentMinSize)
         .commandsRemoved()
 
-        WindowGroup("Similar Images", id: "similar-images", for: SimilarImageSearchRequest.self) { $request in
+        WindowGroup(localized("Similar Images"), id: "similar-images", for: SimilarImageSearchRequest.self) { $request in
             HelperWindowRoot(kind: .similarImages, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 if let request {
                     SimilarImageSearchView(request: request)
@@ -919,9 +927,9 @@ struct SeekerApp: App {
                     ))
                 } else {
                     ContentUnavailableView(
-                        "Select an Image",
+                        localized("Select an Image"),
                         systemImage: "photo.badge.magnifyingglass",
-                        description: Text("Select an image in the main window, then create this window again.")
+                        description: Text(localized("Select an image in the main window, then create this window again."))
                     )
                     .frame(minWidth: 640, minHeight: 420)
                 }
@@ -930,14 +938,14 @@ struct SeekerApp: App {
         .windowResizability(.contentMinSize)
         .commandsRemoved()
 
-        WindowGroup("Video Summary", id: "video-summary", for: VideoSummaryRequest.self) { $request in
+        WindowGroup(localized("Video Summary"), id: "video-summary", for: VideoSummaryRequest.self) { $request in
             HelperWindowRoot(kind: .videoSummary, sourceWindowID: request?.sourceWindowID, fallback: appState) { _ in
                 if let request {
                     VideoSummaryView(url: request.url)
                 } else {
                     ContentUnavailableView(
-                        "Select a Video", systemImage: "film.stack",
-                        description: Text("Select a video in the main window, then generate its summary. Additional formats require FFmpeg.")
+                        localized("Select a Video"), systemImage: "film.stack",
+                        description: Text(localized("Select a video in the main window, then generate its summary. Additional formats require FFmpeg."))
                     )
                     .frame(minWidth: 720, minHeight: 480)
                 }
@@ -946,7 +954,7 @@ struct SeekerApp: App {
         .windowResizability(.contentMinSize)
         .commandsRemoved()
 
-        WindowGroup("Semantic Search", id: "semantic-search", for: SemanticSearchRequest.self) { $request in
+        WindowGroup(localized("Semantic Search"), id: "semantic-search", for: SemanticSearchRequest.self) { $request in
             HelperWindowRoot(kind: .semanticSearch, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 SemanticSearchView(request: request ?? SemanticSearchRequest(
                     targetDirectory: source.activeExplorer.currentURL
@@ -957,7 +965,7 @@ struct SeekerApp: App {
         .commandsRemoved()
 
         // Standalone folder-sync window.
-        WindowGroup("Sync Folders", id: "folder-sync", for: FolderSyncWindowRequest.self) { $request in
+        WindowGroup(localized("Sync Folders"), id: "folder-sync", for: FolderSyncWindowRequest.self) { $request in
             HelperWindowRoot(kind: .sync, sourceWindowID: request?.sourceWindowID, fallback: appState) { source in
                 let dirs = request?.directories
                 if let dirs, dirs.count == 2 {
@@ -966,9 +974,9 @@ struct SeekerApp: App {
                     FolderSyncView(rootA: pair.0, rootB: pair.1)
                 } else {
                     ContentUnavailableView(
-                        "Choose Two Folders",
+                        localized("Choose Two Folders"),
                         systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
-                        description: Text("Open two different folders in the panes, then create this window again.")
+                        description: Text(localized("Open two different folders in the panes, then create this window again."))
                     )
                     .frame(minWidth: 640, minHeight: 420)
                 }
@@ -980,39 +988,39 @@ struct SeekerApp: App {
             // MARK: - File Menu Windows
             CommandGroup(replacing: .newItem) {
                 let appState = activeAppState
-                Button("New Seeker Window") {
+                Button(localized("New Seeker Window")) {
                     openWindow(id: "main")
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
                 Divider()
 
-                Button("Find Duplicates\u{2026}") {
+                Button(localized("Find Duplicates…")) {
                     appState.openDuplicateFinder()
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Compare Folders\u{2026}") {
+                Button(localized("Compare Folders…")) {
                     appState.openDirectoryCompare()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.canCompareDirectories)
 
-                Button("Search\u{2026}") {
+                Button(localized("Search…")) {
                     appState.openSearch()
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Find Similar Images\u{2026}") {
+                Button(localized("Find Similar Images…")) {
                     appState.openSimilarImageSearch()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.activeExplorer.canOpenSimilarImageSearch)
 
-                Button("Semantic Search\u{2026}") {
+                Button(localized("Semantic Search…")) {
                     appState.openSemanticSearch()
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Sync Folders\u{2026}") {
+                Button(localized("Sync Folders…")) {
                     appState.openFolderSync()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.canCompareDirectories)
@@ -1021,38 +1029,38 @@ struct SeekerApp: App {
             // MARK: - View Menu
             CommandGroup(after: .sidebar) {
                 let appState = activeAppState
-                Button("Toggle Favorites Sidebar") {
+                Button(localized("Toggle Favorites Sidebar")) {
                     withAnimation { appState.showFavorites.toggle() }
                 }
                 .shortcut(for: .toggleFavorites)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Toggle Dual Pane") {
+                Button(localized("Toggle Dual Pane")) {
                     withAnimation { appState.showDualPane.toggle() }
                 }
                 .shortcut(for: .toggleDualPane)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Swap Panes") {
+                Button(localized("Swap Panes")) {
                     appState.swapPanes()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.showDualPane)
 
                 Divider()
 
-                Button("List View") {
+                Button(localized("List View")) {
                     appState.activeExplorer.viewMode = .list
                 }
                 .shortcut(for: .listView)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Icon View") {
+                Button(localized("Icon View")) {
                     appState.activeExplorer.viewMode = .icons
                 }
                 .shortcut(for: .iconView)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Column View") {
+                Button(localized("Column View")) {
                     appState.activeExplorer.viewMode = .columns
                 }
                 .shortcut(for: .columnView)
@@ -1060,19 +1068,19 @@ struct SeekerApp: App {
 
                 Divider()
 
-                Button("Zoom In") {
+                Button(localized("Zoom In")) {
                     appState.activeExplorer.zoomIconsIn()
                 }
                 .keyboardShortcut("+", modifiers: .command)
                 .disabled(!mainWindowCommandsEnabled || appState.activeExplorer.viewMode != .icons)
 
-                Button("Zoom Out") {
+                Button(localized("Zoom Out")) {
                     appState.activeExplorer.zoomIconsOut()
                 }
                 .keyboardShortcut("-", modifiers: .command)
                 .disabled(!mainWindowCommandsEnabled || appState.activeExplorer.viewMode != .icons)
 
-                Button("Actual Size") {
+                Button(localized("Actual Size")) {
                     appState.activeExplorer.resetIconZoom()
                 }
                 .keyboardShortcut("0", modifiers: .command)
@@ -1080,7 +1088,7 @@ struct SeekerApp: App {
 
                 Divider()
 
-                Button(appState.activeExplorer.showHiddenFiles ? "Hide Hidden Files" : "Show Hidden Files") {
+                Button(appState.activeExplorer.showHiddenFiles ? localized("Hide Hidden Files") : localized("Show Hidden Files")) {
                     appState.activeExplorer.showHiddenFiles.toggle()
                     appState.activeExplorer.loadFiles()
                 }
@@ -1091,13 +1099,13 @@ struct SeekerApp: App {
             // MARK: - File Operations (Edit menu)
             CommandGroup(after: .pasteboard) {
                 let appState = activeAppState
-                Button("Paste as Symbolic Link") {
+                Button(localized("Paste as Symbolic Link")) {
                     appState.activeExplorer.pasteSymbolicLink()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.activeExplorer.canPasteSymbolicLink)
                 Divider()
 
-                Button("Open") {
+                Button(localized("Open")) {
                     if let file = appState.activeExplorer.selectedFile {
                         appState.activeExplorer.openItem(file)
                     }
@@ -1105,13 +1113,13 @@ struct SeekerApp: App {
                 .shortcut(for: .openFile)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("New Folder") {
+                Button(localized("New Folder")) {
                     appState.activeExplorer.createNewFolder()
                 }
                 .shortcut(for: .newFolder)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("New File") {
+                Button(localized("New File")) {
                     appState.activeExplorer.createNewFile()
                 }
                 .shortcut(for: .newFile)
@@ -1119,7 +1127,7 @@ struct SeekerApp: App {
 
                 Divider()
 
-                Button("Move to Trash") {
+                Button(localized("Move to Trash")) {
                     // ⌘⌫ is an app-wide menu shortcut, so it fires even
                     // when a standalone helper window is key. Route it to
                     // that window's triage panel instead of the main
@@ -1134,12 +1142,12 @@ struct SeekerApp: App {
                 .disabled(AppDelegate.isHelperWindow(NSApp.keyWindow)
                     && !AppDelegate.isTriageWindow(NSApp.keyWindow))
 
-                Button("Put Back") {
+                Button(localized("Put Back")) {
                     appState.activeExplorer.restoreSelectedFromTrash()
                 }
                 .disabled(!mainWindowCommandsEnabled || !appState.activeExplorer.canRestoreFromTrash)
 
-                Button("Delete Immediately\u{2026}") {
+                Button(localized("Delete Immediately…")) {
                     // Permanent delete bypasses the Trash. Only meaningful
                     // for the main window; ignore when a helper window
                     // (which only trashes) is key.
@@ -1150,14 +1158,14 @@ struct SeekerApp: App {
                 .keyboardShortcut(.delete, modifiers: [.command, .option])
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Rename") {
+                Button(localized("Rename")) {
                     if let file = appState.activeExplorer.selectedFile {
                         appState.activeExplorer.beginRename(file)
                     }
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Batch Rename\u{2026}") {
+                Button(localized("Batch Rename…")) {
                     appState.openBatchRename()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -1165,13 +1173,13 @@ struct SeekerApp: App {
 
                 Divider()
 
-                Button("Copy to Other Pane") {
+                Button(localized("Copy to Other Pane")) {
                     appState.copyToOtherPane()
                 }
                 .shortcut(for: .copyToOtherPane)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Move to Other Pane") {
+                Button(localized("Move to Other Pane")) {
                     appState.moveToOtherPane()
                 }
                 .shortcut(for: .moveToOtherPane)
@@ -1179,21 +1187,21 @@ struct SeekerApp: App {
             }
 
             // MARK: - Go Menu
-            CommandMenu("Go") {
+            CommandMenu(localized("Go")) {
                 let appState = activeAppState
-                Button("Back") {
+                Button(localized("Back")) {
                     appState.activeExplorer.goBack()
                 }
                 .shortcut(for: .goBack)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Forward") {
+                Button(localized("Forward")) {
                     appState.activeExplorer.goForward()
                 }
                 .shortcut(for: .goForward)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Enclosing Folder") {
+                Button(localized("Enclosing Folder")) {
                     appState.activeExplorer.goUp()
                 }
                 .shortcut(for: .enclosingFolder)
@@ -1201,7 +1209,7 @@ struct SeekerApp: App {
 
                 Divider()
 
-                Button("Home") {
+                Button(localized("Home")) {
                     appState.activeExplorer.navigateTo(
                         FileManager.default.homeDirectoryForCurrentUser
                     )
@@ -1209,34 +1217,34 @@ struct SeekerApp: App {
                 .shortcut(for: .goHome)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Desktop") {
+                Button(localized("Desktop")) {
                     let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
                     appState.activeExplorer.navigateTo(url)
                 }
                 .shortcut(for: .goDesktop)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Downloads") {
+                Button(localized("Downloads")) {
                     let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
                     appState.activeExplorer.navigateTo(url)
                 }
                 .shortcut(for: .goDownloads)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Documents") {
+                Button(localized("Documents")) {
                     let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents")
                     appState.activeExplorer.navigateTo(url)
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Applications") {
+                Button(localized("Applications")) {
                     appState.activeExplorer.navigateTo(URL(fileURLWithPath: "/Applications"))
                 }
                 .disabled(!mainWindowCommandsEnabled)
 
                 Divider()
 
-                Button("Go to Folder…") {
+                Button(localized("Go to Folder…")) {
                     appState.requestEditPath()
                 }
                 .shortcut(for: .goToFolder)
@@ -1244,16 +1252,16 @@ struct SeekerApp: App {
             }
 
             // MARK: - Tabs
-            CommandMenu("Tab") {
+            CommandMenu(localized("Tab")) {
                 let appState = activeAppState
-                Button("New Tab") {
+                Button(localized("New Tab")) {
                     let pane = appState.activePane == .left ? appState.leftPane : appState.rightPane
                     pane.addTab()
                 }
                 .shortcut(for: .newTab)
                 .disabled(!mainWindowCommandsEnabled)
 
-                Button("Close Tab") {
+                Button(localized("Close Tab")) {
                     let pane = appState.activePane == .left ? appState.leftPane : appState.rightPane
                     pane.closeTab(at: pane.activeTabIndex)
                 }
@@ -1264,7 +1272,7 @@ struct SeekerApp: App {
             // MARK: - Refresh
             CommandGroup(after: .toolbar) {
                 let appState = activeAppState
-                Button("Refresh") {
+                Button(localized("Refresh")) {
                     appState.activeExplorer.loadFiles()
                 }
                 .keyboardShortcut("r", modifiers: [.command])
@@ -1277,6 +1285,11 @@ struct SeekerApp: App {
                 .environment(activeAppState)
                 .environment(AppTheme.shared)
                 .appThemeRoot()
+                .environment(\.locale, Localization.shared.language.locale)
+                .onChange(of: Localization.shared.language) {
+                    appDelegate.textPreviewPanel.refreshLanguage()
+                    appDelegate.quickLookPanel.updateOverlay()
+                }
         }
     }
 }

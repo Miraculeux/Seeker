@@ -336,15 +336,15 @@ enum SemanticModelError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "This model is not available yet."
-        case .notInstalled: return "Download the selected semantic model first."
-        case .invalidDownloadURL: return "The model download URL is invalid."
-        case .downloadFailed(let path): return "Could not download \(path)."
-        case .checksumMismatch(let path): return "Model verification failed for \(path)."
-        case .invalidTokenizer: return "The model tokenizer is invalid."
-        case .invalidModelOutput: return "The model returned an invalid embedding."
-        case .unreadableImage: return "The image could not be loaded for semantic analysis."
-        case .invalidArchive(let name): return "The downloaded model archive is invalid: \(name)."
+        case .unavailable: return localized("This model is not available yet.")
+        case .notInstalled: return localized("Download the selected semantic model first.")
+        case .invalidDownloadURL: return localized("The model download URL is invalid.")
+        case .downloadFailed(let path): return localized("Could not download %@.", path)
+        case .checksumMismatch(let path): return localized("Model verification failed for %@.", path)
+        case .invalidTokenizer: return localized("The model tokenizer is invalid.")
+        case .invalidModelOutput: return localized("The model returned an invalid embedding.")
+        case .unreadableImage: return localized("The image could not be loaded for semantic analysis.")
+        case .invalidArchive(let name): return localized("The downloaded model archive is invalid: %@.", name)
         }
     }
 }

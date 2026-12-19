@@ -55,7 +55,7 @@ final class VideoSummaryModel {
             try Task.checkCancellation()
             if generationID == id { summary = result }
         } catch is CancellationError {
-            if generationID == id { message = "Generation cancelled." }
+            if generationID == id { message = localized("Generation cancelled.") }
         } catch FFmpegVideoBackend.BackendError.missingTools(let nativeFailure) {
             if generationID == id {
                 needsFFmpegInstallation = true
@@ -89,7 +89,7 @@ struct VideoSummaryView: View {
                 Image(systemName: "film.stack")
                     .font(.title2)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Video Summary").font(.headline)
+                    Text(localized("Video Summary")).font(.headline)
                     Text(url.lastPathComponent)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -97,14 +97,14 @@ struct VideoSummaryView: View {
                 }
                 Spacer()
                 if model.isGenerating {
-                    Button("Cancel") { model.cancel() }
+                    Button(localized("Cancel")) { model.cancel() }
                 } else {
-                    Button("Generate Again") { generation += 1 }
+                    Button(localized("Generate Again")) { generation += 1 }
                 }
                 Button {
                     export()
                 } label: {
-                    Label("Export PNG", systemImage: "square.and.arrow.up")
+                    Label(localized("Export PNG"), systemImage: "square.and.arrow.up")
                 }
                 .disabled(model.summary == nil || model.isGenerating)
             }
@@ -117,11 +117,11 @@ struct VideoSummaryView: View {
         .toolWindowURLs([url])
         .task(id: generation) { await model.generate(url: url, useCache: generation == 0) }
         .onDisappear { model.cancel() }
-        .alert("Could Not Export Summary", isPresented: Binding(
+        .alert(localized("Could Not Export Summary"), isPresented: Binding(
             get: { exportError != nil },
             set: { if !$0 { exportError = nil } }
         )) {
-            Button("OK") { exportError = nil }
+            Button(localized("OK")) { exportError = nil }
         } message: {
             Text(exportError ?? "")
         }
@@ -134,12 +134,12 @@ struct VideoSummaryView: View {
                 if model.total > 0 {
                     ProgressView(value: Double(model.completed), total: Double(model.total))
                         .frame(width: 320)
-                    Text("Analyzing sample \(model.completed) of \(model.total)")
+                    Text(localized("Analyzing sample %@ of %@", model.completed, model.total))
                 } else {
                     ProgressView()
-                    Text("Opening video")
+                    Text(localized("Opening video"))
                 }
-                Text("Sampling, filtering and removing duplicate frames locally.")
+                Text(localized("Sampling, filtering and removing duplicate frames locally."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -147,13 +147,13 @@ struct VideoSummaryView: View {
         } else if let summary = model.summary {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("\(summary.frames.count) representative frames \u{00B7} \(VideoSummaryService.timestamp(summary.duration))")
+                    Text(localized("%@ representative frames · %@", summary.frames.count, VideoSummaryService.timestamp(summary.duration)))
                         .font(.subheadline)
-                    Text("Sparse visual summary, not AI scene understanding. Short scenes may be missed; repetitive videos may produce fewer frames.")
+                    Text(localized("Sparse visual summary, not AI scene understanding. Short scenes may be missed; repetitive videos may produce fewer frames."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ForEach(Array(summary.warnings.enumerated()), id: \.offset) { _, warning in
-                        Label(warning, systemImage: "exclamationmark.triangle")
+                        Label(warning.message, systemImage: "exclamationmark.triangle")
                             .font(.caption)
                             .foregroundStyle(.orange)
                             .textSelection(.enabled)
@@ -172,7 +172,7 @@ struct VideoSummaryView: View {
                                     .font(.system(.caption, design: .monospaced))
                             }
                             .accessibilityElement(children: .combine)
-                            .accessibilityLabel("Video frame at \(VideoSummaryService.timestamp(frame.seconds))")
+                            .accessibilityLabel(localized("Video frame at %@", VideoSummaryService.timestamp(frame.seconds)))
                         }
                     }
                 }
@@ -180,17 +180,17 @@ struct VideoSummaryView: View {
             }
         } else {
             ContentUnavailableView {
-                Label(model.needsFFmpegInstallation ? "Install FFmpeg" : "Summary Not Generated", systemImage: "film.stack")
+                Label(model.needsFFmpegInstallation ? localized("Install FFmpeg") : localized("Summary Not Generated"), systemImage: "film.stack")
             } description: {
-                Text(model.message ?? "Generate a summary to view representative frames.")
+                Text(model.message ?? localized("Generate a summary to view representative frames."))
                     .textSelection(.enabled)
             } actions: {
                 if model.needsFFmpegInstallation {
-                    Button("Copy Install Command") {
+                    Button(localized("Copy Install Command")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("brew install ffmpeg", forType: .string)
                     }
-                    Link("Installation Guide", destination: URL(string: "https://formulae.brew.sh/formula/ffmpeg")!)
+                    Link(localized("Installation Guide"), destination: URL(string: "https://formulae.brew.sh/formula/ffmpeg")!)
                 }
             }
         }
@@ -247,7 +247,7 @@ enum VideoSummaryExporter {
             withAttributes: [.font: NSFont.boldSystemFont(ofSize: 18), .foregroundColor: NSColor.white,
                              .paragraphStyle: paragraph]
         )
-        ("\(VideoSummaryService.timestamp(summary.duration)) | \(summary.frames.count) representative frames" as NSString)
+        (localized("%@ | %@ representative frames", VideoSummaryService.timestamp(summary.duration), summary.frames.count) as NSString)
             .draw(at: NSPoint(x: padding, y: height - 56), withAttributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.lightGray
             ])

@@ -74,12 +74,12 @@ struct MediaMetadataEditorSheet: View {
                 .font(.title2)
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text(isBatch ? "Edit Media Tags" : (firstTarget?.lastPathComponent ?? "Edit Media Tags"))
+                Text(isBatch ? localized("Edit Media Tags") : (firstTarget?.lastPathComponent ?? localized("Edit Media Tags")))
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(isBatch
-                     ? "\(targets.count) files selected"
+                     ? localized("%@ files selected", targets.count)
                      : (firstTarget?.deletingLastPathComponent().path ?? ""))
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -100,12 +100,12 @@ struct MediaMetadataEditorSheet: View {
                     .lineLimit(2)
             }
             Spacer()
-            Button("Revert") { load() }
+            Button(localized("Revert")) { load() }
                 .disabled(saving || loading || isReadOnly)
-            Button(isReadOnly ? "Close" : "Cancel") { close() }
+            Button(isReadOnly ? localized("Close") : localized("Cancel")) { close() }
                 .keyboardShortcut(.cancelAction)
             if !isReadOnly {
-                Button(isBatch ? "Apply to \(targets.count)" : "Save") { save() }
+                Button(isBatch ? localized("Apply to %@", targets.count) : localized("Save")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(saving || (!isBatch && !loaded))
             }
@@ -117,7 +117,7 @@ struct MediaMetadataEditorSheet: View {
         HStack(spacing: 8) {
             Image(systemName: "square.stack.3d.up")
                 .foregroundColor(.orange)
-            Text("Batch mode — only non-empty fields will be written to every file. Existing tags not listed here are preserved.")
+            Text(localized("Batch mode — only non-empty fields will be written to every file. Existing tags not listed here are preserved."))
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -129,7 +129,7 @@ struct MediaMetadataEditorSheet: View {
         HStack(spacing: 8) {
             Image(systemName: "lock")
                 .foregroundColor(.secondary)
-            Text("Read-only — Seeker can display tags for this format but cannot write them.")
+            Text(localized("Read-only — Seeker can display tags for this format but cannot write them."))
                 .font(.caption)
                 .foregroundColor(.secondary)
             Spacer()
@@ -146,10 +146,10 @@ struct MediaMetadataEditorSheet: View {
                 coverArtView
                 VStack(alignment: .leading, spacing: 6) {
                     if let vendor = meta.vendor, !vendor.isEmpty {
-                        labeledRow("Vendor", vendor)
+                        labeledRow(localized("Vendor"), vendor)
                     }
-                    labeledRow("Format", firstTarget?.pathExtension.uppercased() ?? "")
-                    labeledRow("Tags", "\(meta.tags.count)")
+                    labeledRow(localized("Format"), firstTarget?.pathExtension.uppercased() ?? "")
+                    labeledRow(localized("Tags"), "\(meta.tags.count)")
                     Spacer(minLength: 0)
                 }
                 Spacer()
@@ -178,10 +178,10 @@ struct MediaMetadataEditorSheet: View {
             .frame(width: 140, height: 140)
 
             HStack(spacing: 6) {
-                Button("Choose…") { pickCover() }
+                Button(localized("Choose…")) { pickCover() }
                     .controlSize(.small)
                 if meta.coverArt != nil {
-                    Button("Remove") {
+                    Button(localized("Remove")) {
                         meta.coverArt = nil
                         meta.coverMimeType = nil
                     }
@@ -194,26 +194,26 @@ struct MediaMetadataEditorSheet: View {
     private var tagRows: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Tags").font(.subheadline.bold())
+                Text(localized("Tags")).font(.subheadline.bold())
                 Spacer()
                 Button {
                     meta.tags.append(.init(key: "", value: ""))
                 } label: {
-                    Label("Add", systemImage: "plus")
+                    Label(localized("Add"), systemImage: "plus")
                         .labelStyle(.iconOnly)
                 }
                 .controlSize(.small)
-                .help("Add new tag row")
+                .help(localized("Add new tag row"))
                 .disabled(isReadOnly)
             }
             ForEach($meta.tags) { $tag in
                 HStack(spacing: 6) {
-                    TextField("KEY", text: $tag.key)
+                    TextField(localized("KEY"), text: $tag.key)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 150)
                         .font(.system(.body, design: .monospaced))
                         .disabled(isReadOnly)
-                    TextField("value", text: $tag.value, axis: .vertical)
+                    TextField(localized("value"), text: $tag.value, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
                         .lineLimit(1...4)
                         .disabled(isReadOnly)
@@ -224,12 +224,12 @@ struct MediaMetadataEditorSheet: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.borderless)
-                    .help("Remove tag")
+                    .help(localized("Remove tag"))
                     .disabled(isReadOnly)
                 }
             }
             if meta.tags.isEmpty {
-                Text(isReadOnly ? "No tags found." : "No tags. Click + to add one.")
+                Text(isReadOnly ? localized("No tags found.") : localized("No tags. Click + to add one."))
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .padding(.vertical, 8)
@@ -243,7 +243,7 @@ struct MediaMetadataEditorSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Self.batchKeys, id: \.self) { key in
                 HStack(spacing: 6) {
-                    Text(key)
+                    Text(localized(key))
                         .font(.system(.body, design: .monospaced))
                         .frame(width: 130, alignment: .leading)
                         .foregroundColor(.secondary)
@@ -254,7 +254,7 @@ struct MediaMetadataEditorSheet: View {
                     .textFieldStyle(.roundedBorder)
                 }
             }
-            Text("Tip: To clear a tag across files, type a single space.")
+            Text(localized("Tip: To clear a tag across files, type a single space."))
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .padding(.top, 4)
@@ -295,7 +295,7 @@ struct MediaMetadataEditorSheet: View {
                 meta = m
                 loaded = true
             } catch {
-                errorMessage = "Failed to read tags: \(error.localizedDescription)"
+                errorMessage = localized("Failed to read tags: %@", error.localizedDescription)
             }
         }
     }
@@ -323,7 +323,7 @@ struct MediaMetadataEditorSheet: View {
             } catch {
                 await MainActor.run {
                     saving = false
-                    errorMessage = "Failed to save: \(error.localizedDescription)"
+                    errorMessage = localized("Failed to save: %@", error.localizedDescription)
                 }
             }
         }
@@ -367,7 +367,7 @@ struct MediaMetadataEditorSheet: View {
                 if failuresSnapshot.isEmpty {
                     close()
                 } else {
-                    errorMessage = "Failed on \(failuresSnapshot.count) file(s). First: \(failuresSnapshot[0])"
+                    errorMessage = localized("Failed on %@ file(s). First: %@", failuresSnapshot.count, failuresSnapshot[0])
                 }
             }
         }

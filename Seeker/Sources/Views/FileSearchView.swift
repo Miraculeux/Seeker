@@ -46,7 +46,7 @@ struct FileSearchView: View {
                     case .done(let count):
                         if count == 0 { emptyState } else { resultsList }
                     case .failed(let msg):
-                        Text("Search failed: \(msg)")
+                        Text(localized("Search failed: %@", msg))
                             .foregroundColor(.red)
                             .padding()
                     }
@@ -77,8 +77,8 @@ struct FileSearchView: View {
                         Text(url.lastPathComponent)
                             .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Button("Open") { NSWorkspace.shared.open(url) }
-                        Button("Done") { showPreview = false }
+                        Button(localized("Open")) { NSWorkspace.shared.open(url) }
+                        Button(localized("Done")) { showPreview = false }
                             .keyboardShortcut(.defaultAction)
                     }
                     .padding(10)
@@ -96,7 +96,7 @@ struct FileSearchView: View {
                 .font(.system(size: 15))
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Search")
+                Text(localized("Search"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(searcher.root.path)
                     .font(.system(size: 10))
@@ -120,7 +120,7 @@ struct FileSearchView: View {
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 TextField(
-                    searcher.mode == .name ? "File name (* and ? supported)" : "Search contents\u{2026}",
+                    searcher.mode == .name ? localized("File name (* and ? supported)") : localized("Search contents…"),
                     text: $searcher.query
                 )
                     .textFieldStyle(.roundedBorder)
@@ -141,14 +141,14 @@ struct FileSearchView: View {
             .fixedSize()
             .onChange(of: searcher.mode) { _, _ in if !searcher.query.isEmpty { searcher.search() } }
 
-            Toggle("Subfolders", isOn: $searcher.includeSubdirectories)
+            Toggle(localized("Subfolders"), isOn: $searcher.includeSubdirectories)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11))
                 .onChange(of: searcher.includeSubdirectories) { _, _ in
                     if !searcher.query.isEmpty { searcher.search() }
                 }
 
-            Toggle("Hidden", isOn: $searcher.includeHidden)
+            Toggle(localized("Hidden"), isOn: $searcher.includeHidden)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11))
                 .onChange(of: searcher.includeHidden) { _, _ in if !searcher.query.isEmpty { searcher.search() } }
@@ -201,15 +201,15 @@ struct FileSearchView: View {
 
     private var idleState: some View {
         centeredHint(icon: "magnifyingglass", text: searcher.mode == .contents
-            ? "Search file contents with Spotlight"
-            : "Search file names under this folder")
+            ? localized("Search file contents with Spotlight")
+            : localized("Search file names under this folder"))
     }
 
     private var searchingState: some View {
         VStack(spacing: 10) {
             Spacer()
             ProgressView()
-            Text("Searching\u{2026}")
+            Text(localized("Searching…"))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             Spacer()
@@ -217,7 +217,7 @@ struct FileSearchView: View {
     }
 
     private var emptyState: some View {
-        centeredHint(icon: "questionmark.folder", text: "No matches found")
+        centeredHint(icon: "questionmark.folder", text: localized("No matches found"))
     }
 
     private func centeredHint(icon: String, text: String) -> some View {
@@ -278,7 +278,7 @@ struct FileSearchView: View {
     private var headerActions: some View {
         HStack(spacing: 8) {
             if case .searching = searcher.status {
-                Button("Stop") { searcher.cancel(); searcher.status = .done(count: searcher.results.count) }
+                Button(localized("Stop")) { searcher.cancel(); searcher.status = .done(count: searcher.results.count) }
             }
             Text(statusText)
                 .font(.system(size: 10))
@@ -286,21 +286,21 @@ struct FileSearchView: View {
                 .monospacedDigit()
                 .fixedSize()
             Button { if let url = selection { preview(url) } } label: {
-                Label("Quick Look", systemImage: "eye").font(.system(size: 11))
+                Label(localized("Quick Look"), systemImage: "eye").font(.system(size: 11))
             }
             .disabled(selection == nil)
             Button { if let url = selection { revealInPane(url) } } label: {
-                Label("Reveal", systemImage: "scope").font(.system(size: 11))
+                Label(localized("Reveal"), systemImage: "scope").font(.system(size: 11))
             }
             .disabled(selection == nil)
-            .help("Locate in the main window")
+            .help(localized("Locate in the main window"))
         }
     }
 
     private var statusText: String {
         switch searcher.status {
-        case .done(let count): return "\(count) result\(count == 1 ? "" : "s")"
-        case .searching: return "Searching\u{2026}"
+        case .done(let count): return localized(count == 1 ? "%@ result" : "%@ results", count)
+        case .searching: return localized("Searching…")
         default: return ""
         }
     }

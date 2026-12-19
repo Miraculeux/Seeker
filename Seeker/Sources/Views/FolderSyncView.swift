@@ -22,18 +22,18 @@ struct FolderSyncView: View {
             Group {
                 switch syncer.status {
                 case .idle, .analyzing:
-                    centered { ProgressView(); Text("Analyzing\u{2026}").font(.system(size: 11)).foregroundColor(.secondary) }
+                    centered { ProgressView(); Text(localized("Analyzing…")).font(.system(size: 11)).foregroundColor(.secondary) }
                 case .ready, .syncing, .finished, .cancelled:
                     if syncer.actions.isEmpty {
                         centered {
                             Image(systemName: "checkmark.seal.fill").font(.system(size: 32)).foregroundColor(.green.opacity(0.7))
-                            Text("Folders are already in sync").font(.system(size: 12, weight: .medium))
+                            Text(localized("Folders are already in sync")).font(.system(size: 12, weight: .medium))
                         }
                     } else {
                         actionList
                     }
                 case .failed(let msg):
-                    centered { Text("Sync failed: \(msg)").foregroundColor(.red) }
+                    centered { Text(localized("Sync failed: %@", msg)).foregroundColor(.red) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -66,7 +66,7 @@ struct FolderSyncView: View {
                 .font(.system(size: 15))
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Sync Folders")
+                Text(localized("Sync Folders"))
                     .font(.system(size: 13, weight: .semibold))
                 HStack(spacing: 6) {
                     badge("A", .blue)
@@ -107,7 +107,7 @@ struct FolderSyncView: View {
             .labelsHidden()
             .fixedSize()
 
-            Toggle("Hidden files", isOn: Binding(
+            Toggle(localized("Hidden files"), isOn: Binding(
                 get: { syncer.includeHidden },
                 set: { syncer.includeHidden = $0; syncer.analyze() }
             ))
@@ -126,9 +126,9 @@ struct FolderSyncView: View {
 
     private var directionHint: String {
         switch syncer.direction {
-        case .mirror: return "B becomes an exact copy of A (extras in B are trashed)"
-        case .update: return "New & newer files copied A \u{2192} B; nothing deleted"
-        case .twoWay: return "Newer file wins on each side; nothing deleted"
+        case .mirror: return localized("B becomes an exact copy of A (extras in B are trashed)")
+        case .update: return localized("New & newer files copied A → B; nothing deleted")
+        case .twoWay: return localized("Newer file wins on each side; nothing deleted")
         }
     }
 
@@ -206,7 +206,7 @@ struct FolderSyncView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Button { syncer.analyze() } label: {
-                Label("Re-analyze", systemImage: "arrow.clockwise").font(.system(size: 11))
+                Label(localized("Re-analyze"), systemImage: "arrow.clockwise").font(.system(size: 11))
             }
             .disabled(isBusy)
 
@@ -214,11 +214,11 @@ struct FolderSyncView: View {
                 Button {
                     syncer.togglePause()
                 } label: {
-                    Label(FileOperationManager.shared.isPaused ? "Resume" : "Pause",
+                    Label(FileOperationManager.shared.isPaused ? localized("Resume") : localized("Pause"),
                           systemImage: FileOperationManager.shared.isPaused ? "play.fill" : "pause.fill")
                         .font(.system(size: 11))
                 }
-                Button("Stop") { syncer.cancel() }
+                Button(localized("Stop")) { syncer.cancel() }
             }
 
             Spacer()
@@ -228,7 +228,7 @@ struct FolderSyncView: View {
                 .foregroundColor(.secondary)
                 .monospacedDigit()
 
-            Button("Done") { dismiss() }
+            Button(localized("Done")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
 
             Button(syncButtonTitle) { syncer.apply() }
@@ -251,8 +251,8 @@ struct FolderSyncView: View {
     }
 
     private var syncButtonTitle: String {
-        if case .syncing = syncer.status { return "Syncing\u{2026}" }
-        return "Sync"
+        if case .syncing = syncer.status { return localized("Syncing…") }
+        return localized("Sync")
     }
 
     private var statusText: String {
@@ -264,18 +264,18 @@ struct FolderSyncView: View {
             var parts: [String] = []
             if copyB > 0 { parts.append("\(copyB) \u{2192} B") }
             if copyA > 0 { parts.append("\(copyA) \u{2192} A") }
-            if del > 0 { parts.append("\(del) delete") }
+            if del > 0 { parts.append(localized("%@ delete", del)) }
             let enabled = syncer.enabledActions.count
-            return parts.isEmpty ? "" : parts.joined(separator: " \u{00B7} ") + " \u{00B7} \(enabled) selected"
+            return parts.isEmpty ? "" : parts.joined(separator: " \u{00B7} ") + localized(" · %@ selected", enabled)
         case .syncing(let done, let total):
             if let op = syncer.activeOperation, !op.isFinished {
-                return "\(op.formattedTimeRemaining) remaining \u{00B7} \(op.formattedSpeed)"
+                return localized("%@ remaining · %@", op.formattedTimeRemaining, op.formattedSpeed)
             }
             return "\(done) / \(total)"
         case .finished(let applied, let failed):
-            return failed > 0 ? "\(applied) done, \(failed) failed" : "\(applied) synced"
+            return failed > 0 ? localized("%@ done, %@ failed", applied, failed) : localized("%@ synced", applied)
         case .cancelled:
-            return "Cancelled"
+            return localized("Cancelled")
         default:
             return ""
         }

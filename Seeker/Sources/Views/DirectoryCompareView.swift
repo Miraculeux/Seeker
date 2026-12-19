@@ -28,7 +28,7 @@ struct DirectoryCompareView: View {
                 case .done:
                     resultsState
                 case .failed(let msg):
-                    Text("Compare failed: \(msg)")
+                    Text(localized("Compare failed: %@", msg))
                         .foregroundColor(.red)
                         .padding()
                 }
@@ -86,15 +86,15 @@ struct DirectoryCompareView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
-            .help("Rescan")
+            .help(localized("Rescan"))
 
-            Toggle("Recursive", isOn: Binding(
+            Toggle(localized("Recursive"), isOn: Binding(
                 get: { comparer.recursive },
                 set: { comparer.recursive = $0; comparer.compare() }
             ))
             .toggleStyle(.checkbox)
             .font(.system(size: 11))
-            .help("Compare entire folder trees by relative path")
+            .help(localized("Compare entire folder trees by relative path"))
 
             Button {
                 openWindow(id: "folder-sync", value: FolderSyncWindowRequest(
@@ -102,10 +102,10 @@ struct DirectoryCompareView: View {
                     sourceWindowID: appState.windowID
                 ))
             } label: {
-                Label("Sync\u{2026}", systemImage: "arrow.triangle.2.circlepath")
+                Label(localized("Sync…"), systemImage: "arrow.triangle.2.circlepath")
                     .font(.system(size: 11))
             }
-            .help("Sync these two folders\u{2026}")
+            .help(localized("Sync these two folders…"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -126,7 +126,7 @@ struct DirectoryCompareView: View {
         VStack(spacing: 12) {
             Spacer()
             ProgressView()
-            Text("Comparing folders\u{2026}")
+            Text(localized("Comparing folders…"))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             Spacer()
@@ -140,7 +140,7 @@ struct DirectoryCompareView: View {
                 headerTitle: comparer.dirA.lastPathComponent,
                 headerBadge: "A",
                 headerBadgeColor: .blue,
-                emptyMessage: comparer.recursive ? "Every file in A exists in B" : "Nothing only in A",
+                emptyMessage: comparer.recursive ? localized("Every file in A exists in B") : localized("Nothing only in A"),
                 subtitles: comparer.recursive ? subtitleMap(comparer.onlyInA) : nil,
                 onDeleted: { url in handleDeleted(url) },
                 onChanged: { comparer.compare() }
@@ -152,7 +152,7 @@ struct DirectoryCompareView: View {
                 headerTitle: comparer.dirB.lastPathComponent,
                 headerBadge: "B",
                 headerBadgeColor: .purple,
-                emptyMessage: comparer.recursive ? "Every file in B exists in A" : "Nothing only in B",
+                emptyMessage: comparer.recursive ? localized("Every file in B exists in A") : localized("Nothing only in B"),
                 subtitles: comparer.recursive ? subtitleMap(comparer.onlyInB) : nil,
                 onDeleted: { url in handleDeleted(url) },
                 onChanged: { comparer.compare() }
@@ -178,6 +178,6 @@ struct DirectoryCompareView: View {
     // MARK: - Summary
 
     private var summary: String {
-        "\(comparer.onlyInA.count) only in A \u{00B7} \(comparer.onlyInB.count) only in B"
+        localized("%@ only in A · %@ only in B", comparer.onlyInA.count, comparer.onlyInB.count)
     }
 }

@@ -15,8 +15,8 @@ enum ID3Error: Error, LocalizedError {
     case writeFailed(String)
     var errorDescription: String? {
         switch self {
-        case .truncated: return "Invalid or truncated ID3 tag"
-        case .writeFailed(let s): return "MP3 write failed: \(s)"
+        case .truncated: return localized("Invalid or truncated ID3 tag")
+        case .writeFailed(let s): return localized("MP3 write failed: %@", s)
         }
     }
 }

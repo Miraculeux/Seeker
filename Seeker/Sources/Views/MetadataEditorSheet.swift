@@ -61,12 +61,12 @@ struct MetadataEditorSheet: View {
                 .font(.title2)
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text(isBatch ? "Edit Metadata" : (firstTarget?.lastPathComponent ?? "Edit Metadata"))
+                Text(isBatch ? localized("Edit Metadata") : (firstTarget?.lastPathComponent ?? localized("Edit Metadata")))
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(isBatch
-                     ? "\(targets.count) images selected"
+                     ? localized("%@ images selected", targets.count)
                      : (firstTarget?.deletingLastPathComponent().path ?? ""))
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -82,7 +82,7 @@ struct MetadataEditorSheet: View {
         HStack(spacing: 8) {
             Image(systemName: "square.stack.3d.up")
                 .foregroundColor(.orange)
-            Text("Batch mode — only non-empty fields will be applied to every file. Date and GPS are skipped unless changed.")
+            Text(localized("Batch mode — only non-empty fields will be applied to every file. Date and GPS are skipped unless changed."))
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -95,22 +95,22 @@ struct MetadataEditorSheet: View {
 
     private var descriptiveFields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Description")
-            labeledField("Title / Description") {
+            sectionTitle(localized("Description"))
+            labeledField(localized("Title / Description")) {
                 TextField("", text: $meta.imageDescription, axis: .vertical)
                     .lineLimit(2...4)
             }
-            labeledField("Artist") {
+            labeledField(localized("Artist")) {
                 TextField("", text: $meta.artist)
             }
-            labeledField("Copyright") {
+            labeledField(localized("Copyright")) {
                 TextField("", text: $meta.copyright)
             }
-            labeledField("User Comment") {
+            labeledField(localized("User Comment")) {
                 TextField("", text: $meta.userComment, axis: .vertical)
                     .lineLimit(1...3)
             }
-            labeledField("Software") {
+            labeledField(localized("Software")) {
                 TextField("", text: $meta.software)
             }
         }
@@ -118,7 +118,7 @@ struct MetadataEditorSheet: View {
 
     private var timeField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Date Taken")
+            sectionTitle(localized("Date Taken"))
             HStack {
                 DatePicker(
                     "",
@@ -132,11 +132,11 @@ struct MetadataEditorSheet: View {
                 .disabled(meta.dateTimeOriginal == nil)
                 Spacer()
                 if meta.dateTimeOriginal == nil {
-                    Button("Set") { meta.dateTimeOriginal = Date() }
+                    Button(localized("Set")) { meta.dateTimeOriginal = Date() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 } else {
-                    Button("Clear") { meta.dateTimeOriginal = nil }
+                    Button(localized("Clear")) { meta.dateTimeOriginal = nil }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
@@ -146,8 +146,8 @@ struct MetadataEditorSheet: View {
 
     private var keywordsField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Keywords")
-            TextField("Comma-separated, e.g. travel, sunset, paris",
+            sectionTitle(localized("Keywords"))
+            TextField(localized("Comma-separated, e.g. travel, sunset, paris"),
                       text: $keywordsText, axis: .vertical)
                 .lineLimit(1...3)
                 .onChange(of: keywordsText) { _, new in
@@ -161,7 +161,7 @@ struct MetadataEditorSheet: View {
 
     private var ratingField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Rating")
+            sectionTitle(localized("Rating"))
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { i in
                     Button {
@@ -175,7 +175,7 @@ struct MetadataEditorSheet: View {
                 }
                 Spacer()
                 if meta.rating > 0 {
-                    Button("Clear") { meta.rating = 0 }
+                    Button(localized("Clear")) { meta.rating = 0 }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
@@ -186,7 +186,7 @@ struct MetadataEditorSheet: View {
     private var gpsFields: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                sectionTitle("Location")
+                sectionTitle(localized("Location"))
                 Spacer()
                 Toggle("", isOn: $hasLocation)
                     .labelsHidden()
@@ -205,23 +205,23 @@ struct MetadataEditorSheet: View {
             }
             if hasLocation {
                 HStack(spacing: 8) {
-                    labeledField("Latitude") {
+                    labeledField(localized("Latitude")) {
                         TextField("-90 … 90", text: $latText)
                             .onChange(of: latText) { _, _ in syncCoord() }
                     }
-                    labeledField("Longitude") {
+                    labeledField(localized("Longitude")) {
                         TextField("-180 … 180", text: $lonText)
                             .onChange(of: lonText) { _, _ in syncCoord() }
                     }
                 }
-                labeledField("Altitude (m)") {
-                    TextField("optional", text: $altText)
+                labeledField(localized("Altitude (m)")) {
+                    TextField(localized("optional"), text: $altText)
                         .onChange(of: altText) { _, new in
                             meta.altitude = Double(new.trimmingCharacters(in: .whitespaces))
                         }
                 }
             } else {
-                Text("No location stored.")
+                Text(localized("No location stored."))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -232,22 +232,22 @@ struct MetadataEditorSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             DisclosureGroup(isExpanded: $showCameraSection) {
                 VStack(alignment: .leading, spacing: 6) {
-                    readOnlyRow("Make", camera.make)
-                    readOnlyRow("Model", camera.model)
-                    readOnlyRow("Serial", camera.bodySerialNumber)
-                    readOnlyRow("Lens", camera.lensModel)
-                    readOnlyRow("Exposure", camera.exposureTime)
-                    readOnlyRow("Aperture", camera.fNumber)
+                    readOnlyRow(localized("Make"), camera.make)
+                    readOnlyRow(localized("Model"), camera.model)
+                    readOnlyRow(localized("Serial"), camera.bodySerialNumber)
+                    readOnlyRow(localized("Lens"), camera.lensModel)
+                    readOnlyRow(localized("Exposure"), camera.exposureTime)
+                    readOnlyRow(localized("Aperture"), camera.fNumber)
                     readOnlyRow("ISO", camera.iso)
-                    readOnlyRow("Focal", camera.focalLength)
-                    readOnlyRow("Pixels", camera.pixelDimensions)
+                    readOnlyRow(localized("Focal"), camera.focalLength)
+                    readOnlyRow(localized("Pixels"), camera.pixelDimensions)
                 }
                 .padding(.top, 6)
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "camera.fill")
                         .foregroundColor(.secondary)
-                    Text("Camera (read-only)")
+                    Text(localized("Camera (read-only)"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.secondary)
                 }
@@ -271,12 +271,12 @@ struct MetadataEditorSheet: View {
                     .lineLimit(2)
             }
             Spacer()
-            Button("Revert") { load() }
+            Button(localized("Revert")) { load() }
                 .disabled(saving)
-            Button("Cancel") { close() }
+            Button(localized("Cancel")) { close() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(saving)
-            Button(isBatch ? "Apply to \(targets.count)" : "Save") { save() }
+            Button(isBatch ? localized("Apply to %@", targets.count) : localized("Save")) { save() }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
                 .disabled(saving)
@@ -328,7 +328,7 @@ struct MetadataEditorSheet: View {
             meta.location = CLLocationCoordinate2D(latitude: lat, longitude: lon)
             errorMessage = nil
         } else {
-            errorMessage = "Latitude must be -90…90, longitude -180…180."
+            errorMessage = localized("Latitude must be -90…90, longitude -180…180.")
         }
     }
 

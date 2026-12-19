@@ -14,11 +14,11 @@ enum ApplicationAttributes {
         var errorDescription: String? {
             switch self {
             case .invalidSelection:
-                return "Select one or more application bundles."
+                return localized("Select one or more application bundles.")
             case .invalidApplication(let path):
-                return "Not a local application directory, or the application is a symbolic link: \(path)"
+                return localized("Not a local application directory, or the application is a symbolic link: %@", path)
             case .commandFailed(let details):
-                return "Could not clear extended attributes. Some attributes may already have been removed.\n\(details)"
+                return localized("Could not clear extended attributes. Some attributes may already have been removed.\n%@", details)
             }
         }
     }
@@ -77,12 +77,12 @@ enum ApplicationAttributes {
         let message = String(decoding: data, as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard process.terminationStatus == 0 else {
-            throw Failure.commandFailed(message.isEmpty ? "Exit status: \(process.terminationStatus)" : message)
+            throw Failure.commandFailed(message.isEmpty ? localized("Exit status: %@", process.terminationStatus) : message)
         }
         switch message {
         case "cleared": return .cleared
         case "cancelled": return .cancelled
-        default: throw Failure.commandFailed("Unexpected response: \(message)")
+        default: throw Failure.commandFailed(localized("Unexpected response: %@", message))
         }
     }
 }

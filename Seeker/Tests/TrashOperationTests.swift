@@ -47,22 +47,18 @@ final class TrashOperationTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(Set(originals), Set([file, folder]))
         XCTAssertEqual(trashURLs.count, 2)
         let listing = TrashDiagnostics.listing()
+        let listedPaths = Set(listing.urls.map(\.standardizedFileURL.path))
+        // macOS may allow access to our own trashed items but deny listing their parent.
         for trashed in trashURLs {
-            XCTAssertTrue(listing.urls.contains { $0.standardizedFileURL.path == trashed.standardizedFileURL.path },
-                          "The aggregate Trash list must include files on the source volume")
+            let directory = trashed.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+            let path = directory.appendingPathComponent(trashed.lastPathComponent).path
+            if listedPaths.contains(path) { continue }
+            let failure = listing.rootErrors.first {
+                $0.root.resolvingSymlinksInPath().standardizedFileURL.path == directory.path
+            }
+            XCTAssertEqual((failure?.error as? CocoaError)?.code, .fileReadNoPermission,
+                           "An item may be missing only if macOS denied listing its Trash root: \(path)")
         }
-        let trashView = FileExplorerViewModel(
-            url: fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-        )
-        defer { trashView.cancelLoading() }
-        let expectedPaths = Set(trashURLs.map(\.standardizedFileURL.path))
-        let deadline = ContinuousClock.now + .seconds(15)
-        while !expectedPaths.isSubset(of: Set(trashView.files.map(\.url.standardizedFileURL.path))),
-              ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        XCTAssertTrue(expectedPaths.isSubset(of: Set(trashView.files.map(\.url.standardizedFileURL.path))),
-                      "The Trash view must display external items even if Finder omits them")
         for (original, trashed) in zip(originals, trashURLs) {
             XCTAssertFalse(fm.fileExists(atPath: original.path))
             XCTAssertTrue(fm.fileExists(atPath: trashed.path))
@@ -78,6 +74,47 @@ final class TrashOperationTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(try Data(contentsOf: file), payload)
         XCTAssertEqual(try Data(contentsOf: child), payload)
         XCTAssertTrue(trashURLs.allSatisfy { !fm.fileExists(atPath: $0.path) })
+    }
+
+    @MainActor
+    func testTrashViewDisplaysFilesAndFoldersAcrossVolumesWithoutFinder() async throws {
+        let fixture = try WorkflowFixture()
+        defer { fixture.cleanup() }
+        let home = try fixture.directory("home")
+        let external = try fixture.directory("external")
+        let files = [
+            try fixture.write("home/same.txt", "home"),
+            try fixture.write("external/same.txt", "external"),
+            try fixture.directory("external/folder")
+        ]
+        let trashView = FileExplorerViewModel(
+            url: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"),
+            trashRoots: [home, external]
+        )
+        defer { trashView.cancelLoading() }
+        try await waitForWorkflow { !trashView.files.isEmpty || trashView.errorMessage != nil }
+        XCTAssertNil(trashView.errorMessage)
+        XCTAssertEqual(trashView.files.count, files.count)
+        XCTAssertEqual(Set(trashView.files.map(\.url.standardizedFileURL.path)),
+                       Set(files.map { $0.resolvingSymlinksInPath().path }))
+        XCTAssertEqual(trashView.files.filter(\.isDirectory).map(\.name), ["folder"])
+    }
+
+    @MainActor
+    func testTrashViewKeepsReadableItemsWhenAnotherRootFails() async throws {
+        let fixture = try WorkflowFixture()
+        defer { fixture.cleanup() }
+        let readable = try fixture.directory("readable")
+        let file = try fixture.write("readable/visible.txt", "visible")
+        let invalid = try fixture.write("not-a-directory", "invalid")
+        let trashView = FileExplorerViewModel(
+            url: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"),
+            trashRoots: [invalid, readable]
+        )
+        defer { trashView.cancelLoading() }
+        try await waitForWorkflow { trashView.errorMessage != nil || !trashView.files.isEmpty }
+        XCTAssertTrue(try XCTUnwrap(trashView.errorMessage).contains(invalid.path))
+        XCTAssertEqual(trashView.files.map(\.url.path), [file.resolvingSymlinksInPath().path])
     }
 
     func testTrashListingCombinesVolumesAndRefreshesWithoutHomeChanges() throws {

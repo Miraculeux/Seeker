@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Seeker",
+    defaultLocalization: "en",
     platforms: [.macOS(.v26)],
     targets: [
         // C target wrapping the official xxHash single-header library.
@@ -30,6 +31,7 @@ let package = Package(
                 "CXXHash"
             ],
             resources: [
+                .process("Resources"),
                 .process("../Assets.xcassets"),
                 .copy("../Resources/AppIcon.icns")
             ],

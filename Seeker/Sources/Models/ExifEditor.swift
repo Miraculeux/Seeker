@@ -67,9 +67,9 @@ enum ExifEditorError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedType: return "This image type is not supported for metadata editing."
-        case .sourceUnreadable: return "The image could not be opened."
-        case .writeFailed: return "Failed to write metadata to the image."
+        case .unsupportedType: return localized("This image type is not supported for metadata editing.")
+        case .sourceUnreadable: return localized("The image could not be opened.")
+        case .writeFailed: return localized("Failed to write metadata to the image.")
         }
     }
 }

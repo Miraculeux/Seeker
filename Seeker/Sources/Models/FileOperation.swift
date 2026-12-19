@@ -90,13 +90,13 @@ class FileOperation: Identifiable {
     }
 
     var formattedTimeRemaining: String {
-        guard let remaining = estimatedTimeRemaining else { return "Calculating..." }
-        if remaining < 1 { return "Almost done" }
+        guard let remaining = estimatedTimeRemaining else { return localized("Calculating...") }
+        if remaining < 1 { return localized("Almost done") }
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = remaining > 3600 ? [.hour, .minute] : [.minute, .second]
         formatter.unitsStyle = .abbreviated
         formatter.zeroFormattingBehavior = .dropLeading
-        return formatter.string(from: remaining) ?? "Calculating..."
+        return formatter.string(from: remaining) ?? localized("Calculating...")
     }
 
     var formattedTotalSize: String {
@@ -249,7 +249,7 @@ class FileOperationManager {
             if activityToken == nil {
                 activityToken = ProcessInfo.processInfo.beginActivity(
                     options: [.idleSystemSleepDisabled, .suddenTerminationDisabled],
-                    reason: "Transferring files")
+                    reason: localized("Transferring files"))
             }
         } else if let token = activityToken {
             ProcessInfo.processInfo.endActivity(token)
@@ -291,10 +291,10 @@ class FileOperationManager {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Couldn\u{2019}t prepare \(kind.rawValue.lowercased())."
+            alert.messageText = localized("Couldn’t prepare %@.", localized(kind.rawValue.lowercased()))
             alert.informativeText = error.localizedDescription
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: localized("OK"))
             alert.runModal()
             return nil
         }
@@ -327,7 +327,7 @@ class FileOperationManager {
 
                 if Self.isSelfOrDescendant(directory, of: source) {
                     throw CocoaError(.fileWriteInvalidFileName, userInfo: [
-                        NSLocalizedDescriptionKey: "You can\u{2019}t \(kind == .move ? "move" : "copy") \u{201C}\(source.lastPathComponent)\u{201D} into itself."
+                        NSLocalizedDescriptionKey: localized("You can’t %@ “%@” into itself.", localized(kind == .move ? "move" : "copy"), source.lastPathComponent)
                     ])
                 }
 
@@ -395,17 +395,17 @@ class FileOperationManager {
 
     private func promptConflict(name: String, kind: FileOperation.Kind, hasMore: Bool) -> ConflictChoice {
         let alert = NSAlert()
-        alert.messageText = "An item named \u{201C}\(name)\u{201D} already exists in this location."
-        alert.informativeText = "Do you want to replace it with the one you're \(kind == .move ? "moving" : "copying")?"
+        alert.messageText = localized("An item named “%@” already exists in this location.", name)
+        alert.informativeText = localized("Do you want to replace it with the one you're %@?", localized(kind == .move ? "moving" : "copying"))
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Replace")     // .alertFirstButtonReturn
-        alert.addButton(withTitle: "Keep Both")   // .alertSecondButtonReturn
-        alert.addButton(withTitle: "Skip")        // .alertThirdButtonReturn
-        let cancelButton = alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Replace"))     // .alertFirstButtonReturn
+        alert.addButton(withTitle: localized("Keep Both"))   // .alertSecondButtonReturn
+        alert.addButton(withTitle: localized("Skip"))        // .alertThirdButtonReturn
+        let cancelButton = alert.addButton(withTitle: localized("Cancel"))
         cancelButton.keyEquivalent = "\u{1b}"     // Esc
         if hasMore {
             alert.showsSuppressionButton = true
-            alert.suppressionButton?.title = "Apply to all"
+            alert.suppressionButton?.title = localized("Apply to all")
         }
         let response = alert.runModal()
         lastPromptApplyToAll = alert.suppressionButton?.state == .on
@@ -433,7 +433,7 @@ class FileOperationManager {
             op.isFinished = true
             return
         } catch {
-            op.error = "Couldn\u{2019}t calculate transfer size: \(error.localizedDescription)"
+            op.error = localized("Couldn’t calculate transfer size: %@", error.localizedDescription)
             op.isFinished = true
             return
         }
@@ -484,7 +484,7 @@ class FileOperationManager {
             } catch {
                 let cancelled = error is CancellationError || op.isCancelled
                 if !cancelled {
-                    op.error = "\(op.kind.rawValue) failed: \(error.localizedDescription)"
+                    op.error = localized("%@ failed: %@", localized(op.kind.rawValue), error.localizedDescription)
                 }
                 if item.replace || cancelled {
                     let restoreSource = stagedMove && !committed
@@ -497,7 +497,7 @@ class FileOperationManager {
                             }
                         }.value
                     } catch {
-                        let failure = "Couldn\u{2019}t clean up the transfer at \(transferURL.path): \(error.localizedDescription)"
+                        let failure = localized("Couldn’t clean up the transfer at %@: %@", transferURL.path, error.localizedDescription)
                         op.error = op.error.map { $0 + "\n" + failure } ?? failure
                     }
                 }
@@ -508,8 +508,8 @@ class FileOperationManager {
         // A finished-but-incomplete copy must not look like a clean success.
         if op.error == nil, !op.skippedItems.isEmpty {
             let names = op.skippedItems.prefix(3).map(\.lastPathComponent).joined(separator: ", ")
-            let extra = op.skippedItems.count > 3 ? " and \(op.skippedItems.count - 3) more" : ""
-            op.error = "Skipped \(op.skippedItems.count) unreadable item\(op.skippedItems.count == 1 ? "" : "s"): \(names)\(extra)"
+            let extra = op.skippedItems.count > 3 ? localized(" and %@ more", op.skippedItems.count - 3) : ""
+            op.error = localized(op.skippedItems.count == 1 ? "Skipped %@ unreadable item: %@%@" : "Skipped %@ unreadable items: %@%@", op.skippedItems.count, names, extra)
         }
 
         op.isFinished = true

@@ -249,12 +249,12 @@ class AppState {
 
         let alert = NSAlert()
         alert.messageText = urls.count == 1
-            ? "Remove location and personal info from this image?"
-            : "Remove location and personal info from \(urls.count) images?"
-        alert.informativeText = "GPS coordinates, the camera body serial number, and any user comment will be deleted from the file. This cannot be undone."
+            ? localized("Remove location and personal info from this image?")
+            : localized("Remove location and personal info from %@ images?", urls.count)
+        alert.informativeText = localized("GPS coordinates, the camera body serial number, and any user comment will be deleted from the file. This cannot be undone.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Strip")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Strip"))
+        alert.addButton(withTitle: localized("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         let active = activeExplorer

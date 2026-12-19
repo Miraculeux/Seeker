@@ -161,7 +161,7 @@ struct MP4File {
                                             cover: Cover?) throws {
         guard let moovIdx = topAtoms.firstIndex(where: { $0.type == "moov" }) else {
             throw NSError(domain: "MediaTagger.MP4", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "No moov atom"])
+                          userInfo: [NSLocalizedDescriptionKey: localized("No moov atom")])
         }
         let moov = topAtoms[moovIdx]
         let input = try FileHandle(forReadingFrom: url)

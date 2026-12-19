@@ -147,7 +147,7 @@ final class FilePromiseTests: XCTestCase {
         model.receivePromisedFileDrop([], to: fixture.root)
         try await waitForWorkflow { model.fileMutationStatus == nil }
         XCTAssertTrue(model.showError)
-        XCTAssertTrue(model.errorMessage?.contains("readable file promise") == true)
+        XCTAssertTrue(model.errorMessage?.contains(localized("The drop did not contain a readable file promise.")) == true)
         XCTAssertTrue(model.undoStack.isEmpty)
     }
 
@@ -164,7 +164,7 @@ final class FilePromiseTests: XCTestCase {
         try await waitForWorkflow { model.canUndo }
 
         XCTAssertTrue(model.showError)
-        XCTAssertTrue(model.errorMessage?.contains("Could not receive some dropped files") == true)
+        XCTAssertTrue(model.errorMessage?.contains(localized("Could not receive some dropped files:\n")) == true)
         XCTAssertEqual(try fixture.contents("destination/good.txt"), "payload")
         XCTAssertTrue(fixture.exists("source/good.txt"))
         let staging = try XCTUnwrap(receiver.receivingDirectory)

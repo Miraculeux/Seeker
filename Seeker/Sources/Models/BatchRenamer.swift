@@ -25,9 +25,9 @@ final class BatchRenamer {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .findReplace: return "Find & Replace"
-            case .sequence: return "Numbered"
-            case .exifDate: return "By Date (EXIF)"
+            case .findReplace: return localized("Find & Replace")
+            case .sequence: return localized("Numbered")
+            case .exifDate: return localized("By Date (EXIF)")
             }
         }
     }
@@ -38,8 +38,9 @@ final class BatchRenamer {
         let id: URL
         let oldName: String
         let newName: String
-        var error: String?
-        var changed: Bool { error == nil && oldName != newName }
+        let errorKey: String?
+        var error: String? { errorKey.map { localized($0) } }
+        var changed: Bool { errorKey == nil && oldName != newName }
     }
 
     var urls: [URL]
@@ -338,7 +339,7 @@ final class BatchRenamer {
                     error = "Already exists"
                 }
             }
-            rows.append(Preview(id: url, oldName: oldName, newName: newName, error: error))
+            rows.append(Preview(id: url, oldName: oldName, newName: newName, errorKey: error))
         }
         return rows
     }
@@ -346,7 +347,7 @@ final class BatchRenamer {
     /// True when at least one file would be renamed and none are errored.
     var canApply: Bool {
         !isPreviewLoading && !isLoadingDates && !isApplying && acceptedSettings == settings
-            && previewRows.contains(where: { $0.changed }) && !previewRows.contains(where: { $0.error != nil })
+            && previewRows.contains(where: { $0.changed }) && !previewRows.contains(where: { $0.errorKey != nil })
     }
 
     // MARK: - Name builders
@@ -507,7 +508,7 @@ final class BatchRenamer {
     /// pairs that succeeded plus any error messages.
     func apply() async -> (renamed: [(from: URL, to: URL)], errors: [String]) {
         guard canApply, let snapshot = acceptedSettings else {
-            return ([], ["The rename preview is not ready. Review the preview and try again."])
+            return ([], [localized("The rename preview is not ready. Review the preview and try again.")])
         }
         let generation = previewGeneration
         isApplying = true
@@ -517,10 +518,10 @@ final class BatchRenamer {
             validated = try await Self.previews(for: snapshot, sourceDates: sourceDates)
             try Task.checkCancellation()
         } catch {
-            return ([], ["Could not validate renames: \(error.localizedDescription)"])
+            return ([], [localized("Could not validate renames: %@", error.localizedDescription)])
         }
         guard generation == previewGeneration, snapshot == settings else {
-            return ([], ["The rename settings changed. Review the updated preview and try again."])
+            return ([], [localized("The rename settings changed. Review the updated preview and try again.")])
         }
         previewRows = validated
         let validationErrors = validated.compactMap { row in
@@ -528,7 +529,7 @@ final class BatchRenamer {
         }
         guard validationErrors.isEmpty else { return ([], validationErrors) }
         let rows = validated.filter { $0.changed }
-        guard !rows.isEmpty else { return ([], ["No files need to be renamed."]) }
+        guard !rows.isEmpty else { return ([], [localized("No files need to be renamed.")]) }
         let plan = rows.map { (from: $0.id, toName: $0.newName) }
 
         // Once staging starts, finish both passes even if the caller is cancelled.

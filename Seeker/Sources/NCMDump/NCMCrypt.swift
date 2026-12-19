@@ -10,11 +10,11 @@ public enum NCMCryptError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .cannotOpenFile(let path): return "Can't open file: \(path)"
-        case .notNCMFile: return "Not netease protected file"
-        case .cannotSeekFile: return "Can't seek file"
-        case .brokenNCMFile: return "Broken NCM file"
-        case .readError: return "Can't read file"
+        case .cannotOpenFile(let path): return localized("Can't open file: %@", path)
+        case .notNCMFile: return localized("Not netease protected file")
+        case .cannotSeekFile: return localized("Can't seek file")
+        case .brokenNCMFile: return localized("Broken NCM file")
+        case .readError: return localized("Can't read file")
         }
     }
 }

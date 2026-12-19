@@ -269,7 +269,7 @@ class QuickLookPanelController: NSObject, NSWindowDelegate {
         button.action = #selector(pauseButtonClicked(_:))
         button.image = NSImage(
             systemSymbolName: "pause.fill",
-            accessibilityDescription: "Pause"
+            accessibilityDescription: localized("Pause")
         )
         button.contentTintColor = .labelColor
         button.isHidden = true
@@ -306,7 +306,7 @@ class QuickLookPanelController: NSObject, NSWindowDelegate {
 
     /// Refresh the overlay to reflect the current file name and the
     /// auto-preview state (visibility of pause button + counter).
-    private func updateOverlay() {
+    func updateOverlay() {
         guard let bar = overlayView,
               let label = nameLabel,
               let counter = counterLabel,
@@ -332,7 +332,7 @@ class QuickLookPanelController: NSObject, NSWindowDelegate {
             counter.isHidden = autoPreviewURLs.count < 2
             counter.stringValue = "\(autoPreviewIndex + 1) / \(autoPreviewURLs.count)"
             let symbol = isAutoPreviewPaused ? "play.fill" : "pause.fill"
-            let desc = isAutoPreviewPaused ? "Resume" : "Pause"
+            let desc = isAutoPreviewPaused ? localized("Resume") : localized("Pause")
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: desc)
             button.toolTip = desc
         } else {

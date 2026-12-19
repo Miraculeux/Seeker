@@ -144,7 +144,7 @@ struct PaneView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
             .buttonStyle(.borderless)
-            .help("New Tab (⌘T)")
+            .help(localized("New Tab (⌘T)"))
             .padding(.trailing, 8)
         }
         .frame(height: 34)
@@ -160,17 +160,17 @@ struct PaneView: View {
             // Navigation pills
             HStack(spacing: 2) {
                 NavButton(icon: "chevron.left", action: pane.activeTab.goBack, disabled: !pane.activeTab.canGoBack)
-                    .help("Back")
+                    .help(localized("Back"))
                 NavButton(icon: "chevron.right", action: pane.activeTab.goForward, disabled: !pane.activeTab.canGoForward)
-                    .help("Forward")
+                    .help(localized("Forward"))
                 NavButton(icon: "chevron.up", action: pane.activeTab.goUp, disabled: !pane.activeTab.canGoUp)
-                    .help("Enclosing Folder")
+                    .help(localized("Enclosing Folder"))
                 if appState.showDualPane {
                     NavButton(icon: "arrow.left.arrow.right", action: {
                         let otherPane = side == .left ? appState.rightPane : appState.leftPane
                         pane.activeTab.navigateTo(otherPane.activeTab.currentURL)
                     }, disabled: false)
-                    .help("Go to Other Pane's Location")
+                    .help(localized("Go to Other Pane's Location"))
                 }
             }
             .padding(2)
@@ -199,7 +199,7 @@ struct PaneView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 96)
                 .controlSize(.small)
-                .help("View as List / Icons / Columns")
+                .help(localized("View as List / Icons / Columns"))
 
                 // Icon-zoom slider, only shown in icon view. Live updates use
                 // `setIconSizeLive` so we don't write `UserDefaults` and post a
@@ -213,7 +213,7 @@ struct PaneView: View {
                             action: { pane.activeTab.zoomIconsOut() },
                             disabled: pane.activeTab.iconSize <= SettingsManager.iconSizeMin
                         )
-                        .help("Zoom out (⌘-)")
+                        .help(localized("Zoom out (⌘-)"))
                         Slider(
                             value: Binding(
                                 get: { Double(pane.activeTab.iconSize) },
@@ -233,13 +233,13 @@ struct PaneView: View {
                             action: { pane.activeTab.zoomIconsIn() },
                             disabled: pane.activeTab.iconSize >= SettingsManager.iconSizeMax
                         )
-                        .help("Zoom in (⌘+)")
+                        .help(localized("Zoom in (⌘+)"))
                     }
                 }
 
                 // Refresh button
                 NavButton(icon: "arrow.clockwise", action: { pane.activeTab.loadFiles() }, disabled: false)
-                    .help("Refresh")
+                    .help(localized("Refresh"))
 
                 // Auto Preview: slideshow current selection (2+) or all
                 // previewable items in the current folder.
@@ -262,22 +262,22 @@ struct PaneView: View {
                     disabled: autoPreviewItems.count < 2
                 )
                 .help(autoPreviewItems.count < 2
-                      ? "Auto Preview (needs 2+ previewable items)"
-                      : "Auto Preview (\(autoPreviewItems.count) items)")
+                      ? localized("Auto Preview (needs 2+ previewable items)")
+                      : localized("Auto Preview (%@ items)", autoPreviewItems.count))
 
                 // Show hidden files
                 NavButton(icon: pane.activeTab.showHiddenFiles ? "eye" : "eye.slash", action: {
                     pane.activeTab.showHiddenFiles.toggle()
                     pane.activeTab.loadFiles()
                 }, disabled: false)
-                .help(pane.activeTab.showHiddenFiles ? "Hide Hidden Files" : "Show Hidden Files")
+                .help(pane.activeTab.showHiddenFiles ? localized("Hide Hidden Files") : localized("Show Hidden Files"))
 
                 // Filter field
                 HStack(spacing: 4) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 9, weight: .medium))
                         .foregroundColor(.secondary.opacity(0.6))
-                    TextField("Filter (* and ?)", text: searchTextBinding)
+                    TextField(localized("Filter (* and ?)"), text: searchTextBinding)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11))
                         .focused($isFilterFocused)
@@ -292,7 +292,7 @@ struct PaneView: View {
                                 .foregroundColor(.secondary.opacity(0.5))
                         }
                         .buttonStyle(.borderless)
-                        .help("Clear Filter")
+                        .help(localized("Clear Filter"))
                     }
                 }
                 .padding(.horizontal, 7)
@@ -367,7 +367,7 @@ struct PaneView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help("Edit path (⌘L)")
+            .help(localized("Edit path (⌘L)"))
         }
         .frame(height: 22)
         .padding(.horizontal, theme.isExplorer ? 5 : 0)
@@ -384,8 +384,8 @@ struct PaneView: View {
         // Right-click anywhere in the breadcrumb to switch to text input,
         // matching common file-manager affordances.
         .contextMenu {
-            Button("Edit Path") { beginEditingPath() }
-            Button("Copy Path") {
+            Button(localized("Edit Path")) { beginEditingPath() }
+            Button(localized("Copy Path")) {
                 let path = pane.activeTab.currentURL.path
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(path, forType: .string)
@@ -404,7 +404,7 @@ struct PaneView: View {
             Image(systemName: "folder")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundColor(.secondary.opacity(0.7))
-            TextField("Enter path…", text: $pathInputText, onCommit: commitPathInput)
+            TextField(localized("Enter path…"), text: $pathInputText, onCommit: commitPathInput)
                 .textFieldStyle(.plain)
                 .font(.system(size: 11))
                 .focused($isPathInputFocused)
@@ -419,7 +419,7 @@ struct PaneView: View {
                         .foregroundColor(.secondary.opacity(0.5))
                 }
                 .buttonStyle(.borderless)
-                .help("Clear")
+                .help(localized("Clear"))
             }
             Button(action: cancelEditingPath) {
                 Image(systemName: "xmark")
@@ -429,7 +429,7 @@ struct PaneView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help("Cancel (Esc)")
+            .help(localized("Cancel (Esc)"))
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
@@ -594,7 +594,7 @@ private struct PaneStatusBar: View, @MainActor Equatable {
                         ? ThemePalette(style: theme.interfaceStyle, colorScheme: colorScheme).accent
                         : Color.secondary.opacity(0.3))
                     .frame(width: 5, height: 5)
-                Text("\(itemCount) items")
+                Text(localized("%@ items", itemCount))
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .foregroundColor(.secondary)
             }
@@ -615,7 +615,7 @@ private struct PaneStatusBar: View, @MainActor Equatable {
             Spacer()
 
             if let space = freeSpace {
-                Text(space)
+                Text(localized("%@ free", space))
                     .font(.system(size: 10, design: .rounded))
                     .foregroundColor(.secondary.opacity(0.5))
             }
@@ -684,7 +684,7 @@ final class FreeSpaceCache {
         }
         guard let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
               let bytes = values.volumeAvailableCapacityForImportantUsage else { return nil }
-        let str = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) + " free"
+        let str = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         byVolume[volumeURL] = Entry(formatted: str, fetchedAt: Date())
         return str
     }
@@ -832,7 +832,7 @@ struct ShareButton: View {
         .buttonStyle(.borderless)
         .disabled(!hasSelection)
         .onHover { hovering = $0 }
-        .help("Share")
+        .help(localized("Share"))
     }
 
     private var hasSelection: Bool {

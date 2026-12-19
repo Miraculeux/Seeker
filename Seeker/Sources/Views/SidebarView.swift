@@ -16,7 +16,7 @@ struct SidebarView: View {
                         if !sectionItems.isEmpty {
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 4) {
-                                    Text(theme.isExplorer ? section.rawValue : section.rawValue.uppercased())
+                                    Text(theme.isExplorer ? localized(section.rawValue) : localized(section.rawValue).uppercased())
                                         .font(.system(size: theme.isExplorer ? 11 : 9, weight: .bold, design: .rounded))
                                         .foregroundColor(.secondary.opacity(0.5))
                                         .tracking(0.5)
@@ -30,7 +30,7 @@ struct SidebarView: View {
                                                 .foregroundColor(.secondary.opacity(0.6))
                                         }
                                         .buttonStyle(.plain)
-                                        .help("Add Folder to Favorites…")
+                                        .help(localized("Add Folder to Favorites…"))
                                     }
                                 }
                                 .padding(.horizontal, theme.isExplorer ? 12 : 14)
@@ -107,8 +107,8 @@ struct SidebarView: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add to Favorites"
-        panel.message = "Choose folders to add to your favorites"
+        panel.prompt = localized("Add to Favorites")
+        panel.message = localized("Choose folders to add to your favorites")
         if panel.runModal() == .OK {
             for url in panel.urls {
                 SettingsManager.shared.addFavorite(url)
@@ -164,7 +164,8 @@ struct SidebarRow: View {
                             ? Color.accentColor : Color(nsColor: .secondaryLabelColor)
                     )
                     .frame(width: 16, height: 16)
-                Text(item.name)
+                Text(item.isTrash || (item.section == .favorites && !item.isUserFavorite)
+                     ? localized(item.name) : item.name)
                     .font(.system(size: 12, weight: isActive ? .semibold : .regular))
                     .foregroundColor(isActive ? .primary : (hovering ? .primary : .secondary.opacity(0.9)))
                     .lineLimit(1)
@@ -179,7 +180,7 @@ struct SidebarRow: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("Empty Trash")
+                    .help(localized("Empty Trash"))
                 }
                 if item.isEjectable && hovering {
                     Button {
@@ -190,7 +191,7 @@ struct SidebarRow: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("Eject \(item.name)")
+                    .help(localized("Eject %@", item.name))
                 }
             }
             .padding(.horizontal, 8)
@@ -218,16 +219,16 @@ struct SidebarRow: View {
         .animation(.easeInOut(duration: 0.1), value: hovering)
         .animation(.easeInOut(duration: 0.1), value: isActive)
         .contextMenu {
-            Button("Open in New Tab") {
+            Button(localized("Open in New Tab")) {
                 let pane = appState.activePane == .left ? appState.leftPane : appState.rightPane
                 pane.addTab(url: item.url)
             }
-            Button("Show in Finder") {
+            Button(localized("Show in Finder")) {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
             if item.isUserFavorite {
                 Divider()
-                Button("Remove from Favorites") {
+                Button(localized("Remove from Favorites")) {
                     SettingsManager.shared.removeFavorite(item.url)
                 }
             }
@@ -268,7 +269,7 @@ struct SidebarRow: View {
             } catch {
                 await MainActor.run {
                     let alert = NSAlert()
-                    alert.messageText = "Couldn’t Eject “\(volumeName)”"
+                    alert.messageText = localized("Couldn’t Eject “%@”", volumeName)
                     alert.informativeText = friendlyEjectErrorMessage(for: error, volumeName: volumeName)
                     alert.alertStyle = .warning
                     alert.runModal()
@@ -300,15 +301,15 @@ struct SidebarRow: View {
         let nsError = error as NSError
         switch nsError.code {
         case -47: // fBsyErr — file/volume is busy
-            return "“\(volumeName)” is in use. Quit any apps using files on the disk (including Terminal windows or Finder previews), then try again."
+            return localized("“%@” is in use. Quit any apps using files on the disk (including Terminal windows or Finder previews), then try again.", volumeName)
         case -49: // opWrErr — file open with write permission
-            return "A file on “\(volumeName)” is still open for writing. Save and close any documents stored on the disk, then try again."
+            return localized("A file on “%@” is still open for writing. Save and close any documents stored on the disk, then try again.", volumeName)
         case -50: // paramErr
-            return "The disk couldn’t be ejected because the request was invalid. Try again, or eject from Finder."
+            return localized("The disk couldn’t be ejected because the request was invalid. Try again, or eject from Finder.")
         case -35: // nsvErr — no such volume
-            return "“\(volumeName)” is no longer available. It may have already been ejected."
+            return localized("“%@” is no longer available. It may have already been ejected.", volumeName)
         case -61: // wrPermErr
-            return "Seeker doesn’t have permission to eject “\(volumeName)”. Try ejecting it from Finder."
+            return localized("Seeker doesn’t have permission to eject “%@”. Try ejecting it from Finder.", volumeName)
         default:
             return error.localizedDescription
         }
@@ -316,12 +317,12 @@ struct SidebarRow: View {
 
     private func emptyTrash() {
         let alert = NSAlert()
-        alert.messageText = "Empty Trash?"
-        alert.informativeText = "All items in the Trash will be permanently deleted. This action cannot be undone."
+        alert.messageText = localized("Empty Trash?")
+        alert.informativeText = localized("All items in the Trash will be permanently deleted. This action cannot be undone.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Empty Trash")
-        alert.addButton(withTitle: "Force Empty")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Empty Trash"))
+        alert.addButton(withTitle: localized("Force Empty"))
+        alert.addButton(withTitle: localized("Cancel"))
         let response = alert.runModal()
         if response == .alertSecondButtonReturn {
             forceEmptyTrash()
@@ -342,11 +343,11 @@ struct SidebarRow: View {
             if result.descriptorType == typeNull, let errorInfo = errorInfo,
                let errorMsg = errorInfo[NSAppleScript.errorMessage] as? String {
                 let errAlert = NSAlert()
-                errAlert.messageText = "Failed to Empty Trash"
-                errAlert.informativeText = "\(errorMsg)\n\nForce Empty will try direct deletion and diagnose any items that still cannot be removed."
+                errAlert.messageText = localized("Failed to Empty Trash")
+                errAlert.informativeText = localized("%@\n\nForce Empty will try direct deletion and diagnose any items that still cannot be removed.", errorMsg)
                 errAlert.alertStyle = .warning
-                errAlert.addButton(withTitle: "Force Empty")
-                errAlert.addButton(withTitle: "Cancel")
+                errAlert.addButton(withTitle: localized("Force Empty"))
+                errAlert.addButton(withTitle: localized("Cancel"))
                 if errAlert.runModal() == .alertFirstButtonReturn {
                     forceEmptyTrash()
                 }
@@ -379,7 +380,7 @@ struct SidebarRow: View {
             }
             if !result.errors.isEmpty {
                 let alert = NSAlert()
-                alert.messageText = "Some Trash folders could not be read"
+                alert.messageText = localized("Some Trash folders could not be read")
                 alert.informativeText = result.errors.joined(separator: "\n")
                 alert.alertStyle = .warning
                 alert.runModal()
@@ -403,24 +404,24 @@ struct SidebarRow: View {
         let shown = diagnostics.prefix(6).map(\.message)
         var message = shown.joined(separator: "\n\n")
         if diagnostics.count > shown.count {
-            message += "\n\n…and \(diagnostics.count - shown.count) more item(s)."
+            message += localized("\n\n…and %@ more item(s).", diagnostics.count - shown.count)
         }
 
         let alert = NSAlert()
-        alert.messageText = "Trash Couldn’t Be Fully Emptied"
+        alert.messageText = localized("Trash Couldn’t Be Fully Emptied")
         alert.informativeText = message
         alert.alertStyle = .warning
 
         if diagnostics.contains(where: \.offersDiskUtility) {
-            alert.addButton(withTitle: "Open Disk Utility")
-            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: localized("Open Disk Utility"))
+            alert.addButton(withTitle: localized("OK"))
             if alert.runModal() == .alertFirstButtonReturn {
                 let diskUtility = URL(fileURLWithPath: "/System/Applications/Utilities/Disk Utility.app")
                 NSWorkspace.shared.open(diskUtility)
             }
         } else if diagnostics.contains(where: \.offersFullDiskAccess) {
-            alert.addButton(withTitle: "Open Full Disk Access")
-            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: localized("Open Full Disk Access"))
+            alert.addButton(withTitle: localized("Cancel"))
             if alert.runModal() == .alertFirstButtonReturn,
                let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                 NSWorkspace.shared.open(url)

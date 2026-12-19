@@ -18,8 +18,8 @@ enum AVIError: Error, LocalizedError {
     case truncated
     var errorDescription: String? {
         switch self {
-        case .notAVI:     return "File is not a valid AVI/RIFF container"
-        case .truncated:  return "AVI file is truncated"
+        case .notAVI:     return localized("File is not a valid AVI/RIFF container")
+        case .truncated:  return localized("AVI file is truncated")
         }
     }
 }

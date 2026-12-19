@@ -55,7 +55,7 @@ struct DuplicateFinderView: View {
                 case .cancelled:
                     cancelledState
                 case .failed(let msg):
-                    Text("Scan failed: \(msg)")
+                    Text(localized("Scan failed: %@", msg))
                         .foregroundColor(.red)
                         .padding()
                 }
@@ -93,11 +93,11 @@ struct DuplicateFinderView: View {
             finder.cancel()
             deletionTask?.cancel()
         }
-        .alert("Some files could not be moved to Trash", isPresented: Binding(
+        .alert(localized("Some files could not be moved to Trash"), isPresented: Binding(
             get: { deletionError != nil },
             set: { if !$0 { deletionError = nil } }
         )) {
-            Button("OK") { deletionError = nil }
+            Button(localized("OK")) { deletionError = nil }
         } message: {
             Text(deletionError ?? "")
         }
@@ -111,7 +111,7 @@ struct DuplicateFinderView: View {
                 .font(.system(size: 15))
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Find Duplicates")
+                Text(localized("Find Duplicates"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(rootSubtitle)
                     .font(.system(size: 10))
@@ -142,7 +142,7 @@ struct DuplicateFinderView: View {
                 Button {
                     promptAddFolders()
                 } label: {
-                    Label("Add Folder", systemImage: "plus")
+                    Label(localized("Add Folder"), systemImage: "plus")
                         .font(.system(size: 10, weight: .medium))
                 }
                 .buttonStyle(.borderless)
@@ -161,7 +161,7 @@ struct DuplicateFinderView: View {
                 .foregroundColor(.white)
                 .frame(width: 14, height: 14)
                 .background(Circle().fill(Color.accentColor.opacity(0.8)))
-                .help("Keep priority \(index + 1)")
+                .help(localized("Keep priority %@", index + 1))
             Image(systemName: "folder.fill")
                 .font(.system(size: 9))
                 .foregroundColor(.accentColor)
@@ -178,7 +178,7 @@ struct DuplicateFinderView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.borderless)
-                .help("Remove from scan")
+                .help(localized("Remove from scan"))
             }
         }
         .padding(.leading, 4)
@@ -196,7 +196,7 @@ struct DuplicateFinderView: View {
         VStack(spacing: 12) {
             Spacer()
             ProgressView()
-            Text("Preparing\u{2026}")
+            Text(localized("Preparing…"))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             Spacer()
@@ -235,9 +235,9 @@ struct DuplicateFinderView: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 36))
                 .foregroundColor(.green.opacity(0.7))
-            Text("No duplicates found")
+            Text(localized("No duplicates found"))
                 .font(.system(size: 13, weight: .semibold))
-            Text("Every file in this location is unique.")
+            Text(localized("Every file in this location is unique."))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             Spacer()
@@ -250,7 +250,7 @@ struct DuplicateFinderView: View {
             Image(systemName: "stop.circle")
                 .font(.system(size: 28))
                 .foregroundColor(.secondary)
-            Text("Scan cancelled")
+            Text(localized("Scan cancelled"))
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
             Spacer()
@@ -323,14 +323,14 @@ struct DuplicateFinderView: View {
     private var summaryBanner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(finder.groups.count) duplicate group\(finder.groups.count == 1 ? "" : "s")")
+                Text(localized(finder.groups.count == 1 ? "%@ duplicate group" : "%@ duplicate groups", finder.groups.count))
                     .font(.system(size: 12, weight: .semibold))
-                Text("Reclaimable: \(ByteCountFormatter.string(fromByteCount: finder.totalReclaimableBytes, countStyle: .file))")
+                Text(localized("Reclaimable: %@", ByteCountFormatter.string(fromByteCount: finder.totalReclaimableBytes, countStyle: .file)))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
             Spacer()
-            Text("\(toDelete.count) selected for deletion")
+            Text(localized("%@ selected for deletion", toDelete.count))
                 .font(.system(size: 10))
                 .foregroundColor(.secondary)
         }
@@ -347,16 +347,16 @@ struct DuplicateFinderView: View {
             if deletionTask != nil {
                 ProgressView(value: Double(deletionCompleted), total: Double(max(1, deletionTotal)))
                     .frame(width: 70)
-                Text("Trashing \(deletionCompleted) / \(deletionTotal)")
+                Text(localized("Trashing %@ / %@", deletionCompleted, deletionTotal))
                     .font(.system(size: 10))
                     .monospacedDigit()
-                Button("Stop") { deletionTask?.cancel() }
+                Button(localized("Stop")) { deletionTask?.cancel() }
             } else if case .scanning = finder.status {
-                Button("Cancel") { finder.cancel() }
+                Button(localized("Cancel")) { finder.cancel() }
             } else if case .hashingHeads = finder.status {
-                Button("Cancel") { finder.cancel() }
+                Button(localized("Cancel")) { finder.cancel() }
             } else if case .hashingFull = finder.status {
-                Button("Cancel") { finder.cancel() }
+                Button(localized("Cancel")) { finder.cancel() }
             }
             Text(selectionSummary)
                 .font(.system(size: 10))
@@ -367,9 +367,9 @@ struct DuplicateFinderView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
-            .help("Rescan")
+            .help(localized("Rescan"))
             .disabled(deletionTask != nil || isScanning)
-            Button("Move to Trash") {
+            Button(localized("Move to Trash")) {
                 trashSelected()
             }
             .keyboardShortcut(.delete, modifiers: [])
@@ -389,7 +389,7 @@ struct DuplicateFinderView: View {
         let bytes = finder.groups.reduce(Int64(0)) { acc, group in
             acc + Int64(group.urls.filter { toDelete.contains($0) }.count) * group.fileSize
         }
-        return "\(toDelete.count) files \u{00B7} \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))"
+        return localized("%@ files · %@", toDelete.count, ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
     }
 
     // MARK: - Status text helpers
@@ -399,15 +399,15 @@ struct DuplicateFinderView: View {
         case 0: return ""
         case 1: return roots[0].path
         default:
-            return "\(roots.count) locations \u{00B7} scanned as one pool"
+            return localized("%@ locations · scanned as one pool", roots.count)
         }
     }
 
     private var statusTitle: String {
         switch finder.status {
-        case .scanning: return "Scanning files"
-        case .hashingHeads: return "Hashing file headers"
-        case .hashingFull: return "Hashing full files"
+        case .scanning: return localized("Scanning files")
+        case .hashingHeads: return localized("Hashing file headers")
+        case .hashingFull: return localized("Hashing full files")
         default: return ""
         }
     }
@@ -415,12 +415,12 @@ struct DuplicateFinderView: View {
     private var statusDetail: String {
         switch finder.status {
         case .scanning(let scanned):
-            return "\(scanned) examined"
+            return localized("%@ examined", scanned)
         case .hashingHeads(let done, let total):
             return "\(done) / \(total)"
         case .hashingFull(let done, let total, let bytes, let totalBytes):
             let pct = totalBytes > 0 ? Int(Double(bytes) / Double(totalBytes) * 100) : 0
-            return "\(done) / \(total) files \u{00B7} \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)) (\(pct)%)"
+            return localized("%@ / %@ files · %@ of %@ (%@%%)", done, total, ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file), ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file), pct)
         default:
             return ""
         }
@@ -446,8 +446,8 @@ struct DuplicateFinderView: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add to Scan"
-        panel.message = "Choose folders to include in the duplicate scan"
+        panel.prompt = localized("Add to Scan")
+        panel.message = localized("Choose folders to include in the duplicate scan")
         if panel.runModal() == .OK {
             addRoots(panel.urls)
         }
@@ -548,11 +548,11 @@ struct DuplicateFinderView: View {
         let urls = Array(toDelete)
         guard !urls.isEmpty, deletionTask == nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Move \(urls.count) duplicate\(urls.count == 1 ? "" : "s") to Trash?"
-        alert.informativeText = "The selected files will be moved to the Trash. You can recover them from there."
+        alert.messageText = localized(urls.count == 1 ? "Move %@ duplicate to Trash?" : "Move %@ duplicates to Trash?", urls.count)
+        alert.informativeText = localized("The selected files will be moved to the Trash. You can recover them from there.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Move to Trash")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: localized("Move to Trash"))
+        alert.addButton(withTitle: localized("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         deletionCompleted = 0
@@ -595,7 +595,7 @@ struct DuplicateFinderView: View {
             toDelete.subtract(result.trashed)
             if let focusedURL, result.trashed.contains(focusedURL) { self.focusedURL = nil }
             if result.failed > 0 {
-                deletionError = "\(result.failed) file(s) failed.\n" + result.errors.joined(separator: "\n")
+                deletionError = localized("%@ file(s) failed.\n", result.failed) + result.errors.joined(separator: "\n")
             }
             deletionTask = nil
             if !result.trashed.isEmpty {
@@ -650,7 +650,7 @@ struct DuplicateDirectoryRow: View {
                     .truncationMode(.middle)
                     .help(directory.url.path)
                     Spacer()
-                    Text("\(directory.files.count) files")
+                    Text(localized("%@ files", directory.files.count))
                         .font(.system(size: 10))
                         .foregroundColor(.secondary)
                 }
@@ -704,13 +704,13 @@ struct DuplicateFileRow: View {
             )) { EmptyView() }
             .toggleStyle(.checkbox)
             .controlSize(.mini)
-            .accessibilityLabel("Select \(file.url.lastPathComponent) for deletion")
+            .accessibilityLabel(localized("Select %@ for deletion", file.url.lastPathComponent))
 
             if file.isSuggestedKeep && !toDelete.contains(file.url) {
                 Image(systemName: "star.fill")
                     .font(.system(size: 9))
                     .foregroundColor(.yellow)
-                    .help("Suggested keep")
+                    .help(localized("Suggested keep"))
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -729,12 +729,12 @@ struct DuplicateFileRow: View {
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                     Button { showCopies = true } label: {
-                        Label("\(file.groupLabel) \u{00B7} \(file.copies.count) copies", systemImage: "link")
+                        Label(localized("%@ · %@ copies", file.groupLabel, file.copies.count), systemImage: "link")
                             .font(.system(size: 10, weight: .medium))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
-                    .help("Show all files with identical content")
+                    .help(localized("Show all files with identical content"))
                     .popover(isPresented: $showCopies) {
                         DuplicateCopiesView(file: file, toDelete: toDelete) { url in
                             showCopies = false
@@ -747,8 +747,8 @@ struct DuplicateFileRow: View {
                 Image(systemName: isFocused ? "arrow.right.circle.fill" : "link")
                     .font(.system(size: 10))
                     .foregroundStyle(Color.accentColor)
-                    .help(isFocused ? "Shown in explorer" : "Identical to the selected file")
-                    .accessibilityLabel(isFocused ? "Shown in explorer" : "Identical to the selected file")
+                    .help(isFocused ? localized("Shown in explorer") : localized("Identical to the selected file"))
+                    .accessibilityLabel(isFocused ? localized("Shown in explorer") : localized("Identical to the selected file"))
             }
         }
         .padding(.horizontal, 22)
@@ -772,9 +772,9 @@ struct DuplicateCopiesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(file.groupLabel) \u{00B7} \(file.copies.count) identical files")
+            Text(localized("%@ · %@ identical files", file.groupLabel, file.copies.count))
                 .font(.headline)
-            Text("\(ByteCountFormatter.string(fromByteCount: file.fileSize, countStyle: .file)) each")
+            Text(localized("%@ each", ByteCountFormatter.string(fromByteCount: file.fileSize, countStyle: .file)))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Divider()
@@ -784,11 +784,11 @@ struct DuplicateCopiesView: View {
                         HStack(alignment: .top, spacing: 10) {
                             VStack(alignment: .leading, spacing: 4) {
                                 if toDelete.contains(url) {
-                                    Label("Selected for deletion", systemImage: "checkmark.square.fill")
+                                    Label(localized("Selected for deletion"), systemImage: "checkmark.square.fill")
                                 } else if url == file.suggestedKeep {
-                                    Label("Suggested keep", systemImage: "star.fill")
+                                    Label(localized("Suggested keep"), systemImage: "star.fill")
                                 } else {
-                                    Label("Not selected for deletion", systemImage: "square")
+                                    Label(localized("Not selected for deletion"), systemImage: "square")
                                 }
                                 Text(url.lastPathComponent).fontWeight(.medium)
                                 Text(url.path)
@@ -797,8 +797,8 @@ struct DuplicateCopiesView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            Button("Locate") { onLocate(url) }
-                                .accessibilityLabel("Locate \(url.path)")
+                            Button(localized("Locate")) { onLocate(url) }
+                                .accessibilityLabel(localized("Locate %@", url.path))
                         }
                         .font(.caption)
                     }

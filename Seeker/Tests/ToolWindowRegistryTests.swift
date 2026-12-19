@@ -5,6 +5,21 @@ import XCTest
 
 @MainActor
 final class ToolWindowRegistryTests: XCTestCase {
+    func testWindowRoutingUsesRegistrationInsteadOfTranslatedTitles() {
+        let window = makeWindow()
+        let owner = UUID()
+        defer {
+            ToolWindowRegistry.shared.unregister(ownerID: owner)
+            window.close()
+        }
+        window.title = localized("Video Summary")
+        ToolWindowRegistry.shared.register(window: window, ownerID: owner, sourceWindowID: UUID(),
+                                           kind: .duplicates, urls: [])
+        XCTAssertTrue(AppDelegate.isTriageWindow(window))
+        window.title = ""
+        XCTAssertTrue(AppDelegate.isHelperWindow(window))
+    }
+
     func testRegistrationSeparatesMainWindowsAndUpdatesInPlace() {
         let registry = ToolWindowRegistry()
         let first = makeWindow()
@@ -29,7 +44,7 @@ final class ToolWindowRegistryTests: XCTestCase {
                           kind: .duplicates, urls: [updated, initial])
         let entries = registry.windows(for: source)
         XCTAssertEqual(entries.map(\.id), [ObjectIdentifier(first), ObjectIdentifier(second)])
-        XCTAssertEqual(entries.first?.label, "Find Duplicates \u{00B7} Archive \u{00B7} Passport")
+        XCTAssertEqual(entries.first?.label, "\(localized("Find Duplicates")) \u{00B7} Archive \u{00B7} Passport")
         XCTAssertTrue(entries.first?.help.contains(updated.path) == true)
     }
 

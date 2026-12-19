@@ -10,7 +10,7 @@ struct DuplicateResultDirectory: Identifiable {
         let groupNumber: Int
         var id: URL { url }
         var isSuggestedKeep: Bool { url == suggestedKeep }
-        var groupLabel: String { String(format: "Group %02d", groupNumber) }
+        var groupLabel: String { String(format: localized("Group %02d"), groupNumber) }
     }
 
     let url: URL

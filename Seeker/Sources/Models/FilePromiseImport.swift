@@ -35,7 +35,7 @@ enum FilePromiseImport {
                                     == self.destination.standardizedFileURL.resolvingSymlinksInPath().path {
                             self.outcome.urls.append(url)
                         } else {
-                            self.outcome.errors.append("A promised file was delivered outside the receiving directory.")
+                            self.outcome.errors.append(localized("A promised file was delivered outside the receiving directory."))
                         }
                         self.remaining -= 1
                         if self.remaining == 0 { self.completion(self.outcome) }
@@ -53,7 +53,7 @@ enum FilePromiseImport {
         completion: @escaping @MainActor (Outcome) -> Void
     ) {
         guard !receivers.isEmpty else {
-            completion(Outcome(errors: ["The drop did not contain a readable file promise."]))
+            completion(Outcome(errors: [localized("The drop did not contain a readable file promise.")]))
             return
         }
         // AppKit requires calling in promises synchronously during the drop.

@@ -141,7 +141,21 @@ final class FileDropWorkflowTests: XCTestCase {
         let name = "copy-\(UUID().uuidString).txt"
         let source = try fixture.write(name, "original")
         let copy = fixture.url(source.deletingPathExtension().lastPathComponent + " 2.txt")
-        defer { removeTrashedCopy(of: copy, using: service) }
+        // The UUID-named copy is on the same volume as the first deletion.
+        // macOS can deny listing Trash while allowing access to our own items.
+        let trashedCopy = try XCTUnwrap(trashURLs.first).deletingLastPathComponent()
+            .appendingPathComponent(copy.lastPathComponent)
+        defer {
+            if FileManager.default.fileExists(atPath: trashedCopy.path) {
+                do {
+                    if try service.originalURL(for: trashedCopy) == copy {
+                        try service.restore(trashedCopy)
+                    }
+                } catch {
+                    XCTFail("Could not restore disposable copy for fixture cleanup: \(error)")
+                }
+            }
+        }
         let manager = FileOperationManager.shared
         let wasPaused = manager.isPaused
         manager.isPaused = true
@@ -173,6 +187,7 @@ final class FileDropWorkflowTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(model.undoStack.count, 1, "The old deletion must not be consumed")
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(try service.originalURL(for: trashedCopy), copy)
         XCTAssertEqual(try Data(contentsOf: source), Data("original".utf8))
         XCTAssertFalse(FileManager.default.fileExists(atPath: deleted.path))
     }
@@ -228,7 +243,7 @@ final class FileDropWorkflowTests: XCTestCase {
                               isMove: false, copyInPlace: false)
         try await waitForWorkflow { model.fileMutationStatus == nil }
         XCTAssertTrue(model.showError)
-        XCTAssertTrue(model.errorMessage?.hasPrefix("Could not read dropped files:") == true)
+        XCTAssertTrue(model.errorMessage?.hasPrefix(localized("Could not read dropped files: %@", "")) == true)
         XCTAssertTrue(model.undoStack.isEmpty)
     }
 
@@ -260,17 +275,5 @@ final class FileDropWorkflowTests: XCTestCase {
             return nil
         }
         return provider
-    }
-
-    private func removeTrashedCopy(of original: URL, using service: TrashRestoreService) {
-        for url in TrashDiagnostics.listing().urls where url.lastPathComponent == original.lastPathComponent {
-            do {
-                if try service.originalURL(for: url) == original {
-                    try FileManager.default.removeItem(at: url)
-                }
-            } catch {
-                XCTFail("Could not clean up disposable copy: \(error)")
-            }
-        }
     }
 }

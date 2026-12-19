@@ -225,7 +225,7 @@ struct FileItem: Identifiable, Hashable {
     }
 
     var typeDescription: String {
-        if isDirectory { return "Folder" }
+        if isDirectory { return localized("Folder") }
         let ext = url.pathExtension.lowercased()
         let key = ext as NSString
         if let cached = FileItemCache.typeDescByExtension.object(forKey: key) {

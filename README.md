@@ -10,6 +10,10 @@ A native dual-pane file manager for macOS, built with SwiftUI.
 
 ## Features
 
+**Settings → General → Language** switches Seeker between Follow System (default),
+简体中文 and English without reopening windows. Unsupported system languages
+fall back to English. Some native macOS menus may require a relaunch.
+
 ### File Browsing & Operations
 
 - Independent panes and tabs, with List, Icon and Column views; expandable folders in List view.
@@ -181,6 +185,11 @@ bash scripts/test-build-release.sh
 Tests cover core file workflows, metadata, search, caches, tokenizers and NCM
 conversion using synthetic fixtures. The last command prints the coverage JSON path.
 Use the full suite when comparing coverage; overall totals also include UI and startup code.
+
+Trash tests move disposable files and folders to the system Trash and undo the move.
+If macOS denies directory listing, the test checks the reported permission error.
+Separate Trash view tests use temporary directories to verify multi-volume listings
+and partial read failures without querying Finder.
 
 To report application coverage without tests, generated sources or bundled xxHash C:
 

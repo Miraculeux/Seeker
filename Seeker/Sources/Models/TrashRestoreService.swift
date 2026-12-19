@@ -35,14 +35,14 @@ final class TrashRestoreService: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard !TrashDiagnostics.isInsideTrash(source) else {
-            throw Failure("This item is already in the Trash. Use Put Back to restore it.")
+            throw Failure(localized("This item is already in the Trash. Use Put Back to restore it."))
         }
         let fm = FileManager.default
         try fm.createDirectory(at: recordsDirectory, withIntermediateDirectories: true)
         var resultingURL: NSURL?
         try fm.trashItem(at: source, resultingItemURL: &resultingURL)
         guard let target = resultingURL as URL? else {
-            throw Failure("The system did not return a Trash location for \(source.lastPathComponent). Check the Trash before retrying.")
+            throw Failure(localized("The system did not return a Trash location for %@. Check the Trash before retrying.", source.lastPathComponent))
         }
         do {
             let record = Record(originalURL: source, identity: try identity(of: target))
@@ -52,9 +52,9 @@ final class TrashRestoreService: @unchecked Sendable {
             do {
                 try fm.moveItem(at: target, to: source)
             } catch {
-                throw Failure("Could not save the original location (\(saveError)) or restore the item (\(error.localizedDescription)). The item remains at \(target.path).")
+                throw Failure(localized("Could not save the original location (%@) or restore the item (%@). The item remains at %@.", saveError, error.localizedDescription, target.path))
             }
-            throw Failure("Could not save the original location: \(saveError). The item was returned to \(source.path).")
+            throw Failure(localized("Could not save the original location: %@. The item was returned to %@.", saveError, source.path))
         }
         return target
     }
@@ -70,13 +70,13 @@ final class TrashRestoreService: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard TrashDiagnostics.isTrashDirectory(trashed.deletingLastPathComponent()) else {
-            throw Failure("Only items in the Trash can be put back.")
+            throw Failure(localized("Only items in the Trash can be put back."))
         }
         guard let target = try destination ?? readOriginalURL(for: trashed) else {
-            throw Failure("The original location is unknown. Choose a folder to restore this item.")
+            throw Failure(localized("The original location is unknown. Choose a folder to restore this item."))
         }
         guard !TrashDiagnostics.isInsideTrash(target) else {
-            throw Failure("Choose a restore location outside the Trash.")
+            throw Failure(localized("Choose a restore location outside the Trash."))
         }
         let fm = FileManager.default
         try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)

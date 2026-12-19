@@ -63,9 +63,9 @@ final class PreviewPerformanceTests: XCTestCase {
             )
         }
 
-        XCTAssertEqual(empty.text, "〔空文件〕")
-        XCTAssertEqual(folder.text, "〔这是一个文件夹，无法作为文本预览〕")
-        XCTAssertEqual(missing.text, "〔无法打开文件：missing.txt〕")
+        XCTAssertEqual(empty.text, localized("[Empty file]"))
+        XCTAssertEqual(folder.text, localized("[This folder cannot be previewed as text]"))
+        XCTAssertEqual(missing.text, localized("[Unable to open file: %@]", "missing.txt"))
         XCTAssertFalse(empty.truncated)
         XCTAssertEqual(empty.totalBytes, 0)
     }

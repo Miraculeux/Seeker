@@ -53,10 +53,10 @@ struct FileContentView: View {
                 .allowsHitTesting(false)
             }
         }
-        .alert("Error", isPresented: $viewModel.showError) {
-            Button("OK") { viewModel.showError = false }
+        .alert(localized("Error"), isPresented: $viewModel.showError) {
+            Button(localized("OK")) { viewModel.showError = false }
         } message: {
-            Text(viewModel.errorMessage ?? "Unknown error")
+            Text(viewModel.errorMessage ?? localized("Unknown error"))
         }
         .sheet(isPresented: $showQuickLook) {
             if let url = quickLookURL {
@@ -162,18 +162,18 @@ struct FileContentView: View {
         // ForEach below (and per row in `FileListRow`).
         let columns = SettingsManager.shared.visibleColumnsOrdered
         return HStack(spacing: 0) {
-            sortableHeader("Name", sortKey: .name)
+            sortableHeader(localized("Name"), sortKey: .name)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(columns) { col in
                 switch col {
                 case .size:
-                    sortableHeader("Size", sortKey: .size)
+                    sortableHeader(localized("Size"), sortKey: .size)
                         .frame(width: 80, alignment: .trailing)
                 case .modified:
-                    sortableHeader(theme.isExplorer ? "Date modified" : "Modified", sortKey: .date)
+                    sortableHeader(theme.isExplorer ? localized("Date modified") : localized("Modified"), sortKey: .date)
                         .frame(width: 140, alignment: .trailing)
                 case .kind:
-                    sortableHeader(theme.isExplorer ? "Type" : "Kind", sortKey: .kind)
+                    sortableHeader(theme.isExplorer ? localized("Type") : localized("Kind"), sortKey: .kind)
                         .frame(width: 100, alignment: .trailing)
                 }
             }
@@ -474,7 +474,7 @@ struct FileContentView: View {
                     [fileURL], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration()
                 )
             } catch {
-                viewModel.errorMessage = "Could not set the default application or open the file: \(error.localizedDescription)"
+                viewModel.errorMessage = localized("Could not set the default application or open the file: %@", error.localizedDescription)
                 viewModel.showError = true
             }
         }
@@ -482,18 +482,18 @@ struct FileContentView: View {
 
     @ViewBuilder
     private func fileContextMenu(for file: FileItem) -> some View {
-        Button("Open") { viewModel.openItem(file) }
+        Button(localized("Open")) { viewModel.openItem(file) }
         if !file.isDirectory || file.isPackage {
             let appURLs = OpenWithAppsCache.apps(for: file.url)
             if !appURLs.isEmpty {
-                Menu("Open With") {
+                Menu(localized("Open With")) {
                     ForEach(appURLs, id: \.self) { appURL in
                         Button(FileManager.default.displayName(atPath: appURL.path)) {
                             NSWorkspace.shared.open([file.url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
                         }
                     }
                     Divider()
-                    Button("Other…") {
+                    Button(localized("Other…")) {
                         let panel = NSOpenPanel()
                         panel.allowedContentTypes = [.application]
                         panel.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -508,7 +508,7 @@ struct FileContentView: View {
                 let ext = file.url.pathExtension
                 if !ext.isEmpty {
                     let currentDefault = NSWorkspace.shared.urlForApplication(toOpen: file.url)
-                    Menu("Always Open With") {
+                    Menu(localized("Always Open With")) {
                         ForEach(appURLs, id: \.self) { appURL in
                             let isCurrent = currentDefault?.standardizedFileURL == appURL.standardizedFileURL
                             Button {
@@ -522,7 +522,7 @@ struct FileContentView: View {
                             }
                         }
                         Divider()
-                        Button("Other…") {
+                        Button(localized("Other…")) {
                             let panel = NSOpenPanel()
                             panel.allowedContentTypes = [.application]
                             panel.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -533,12 +533,12 @@ struct FileContentView: View {
                         }
                         if SettingsManager.shared.defaultAppPathsByExtension[ext.lowercased()] != nil {
                             Divider()
-                            Button("Remove Default for .\(ext.lowercased())") {
+                            Button(localized("Remove Default for .%@", ext.lowercased())) {
                                 Task { @MainActor in
                                     do {
                                         try await SettingsManager.shared.setDefaultApp(nil, forExtension: ext)
                                     } catch {
-                                        viewModel.errorMessage = "Could not restore the default application: \(error.localizedDescription)"
+                                        viewModel.errorMessage = localized("Could not restore the default application: %@", error.localizedDescription)
                                         viewModel.showError = true
                                     }
                                 }
@@ -550,15 +550,15 @@ struct FileContentView: View {
         }
 
         if file.isPackage {
-            Button("Show Package Contents") { viewModel.navigateTo(file.url) }
+            Button(localized("Show Package Contents")) { viewModel.navigateTo(file.url) }
         }
 
         if !file.isDirectory {
-            Button("Quick Look") {
+            Button(localized("Quick Look")) {
                 quickLookURL = file.url
                 showQuickLook = true
             }
-            Button("Quick Look As Text") {
+            Button(localized("Quick Look As Text")) {
                 AppDelegate.shared?.showTextPreview(for: file.url, appState: appState)
             }
         }
@@ -566,7 +566,7 @@ struct FileContentView: View {
             Button {
                 appState.openVideoSummary(for: file.url)
             } label: {
-                Label("Generate Video Summary", systemImage: "film.stack")
+                Label(localized("Generate Video Summary"), systemImage: "film.stack")
             }
         }
 
@@ -574,7 +574,7 @@ struct FileContentView: View {
         // Actual URL list — which may require a disk enumeration for
         // folder right-clicks — is collected only at click time.
         if hasAutoPreviewCandidates(forContext: file) {
-            Button("Auto Preview") {
+            Button(localized("Auto Preview")) {
                 Task {
                     do {
                         let autoFiles = try await autoPreviewURLs(forContext: file)
@@ -588,7 +588,7 @@ struct FileContentView: View {
                     } catch is CancellationError {
                         return
                     } catch {
-                        viewModel.errorMessage = "Could not load preview files: \(error.localizedDescription)"
+                        viewModel.errorMessage = localized("Could not load preview files: %@", error.localizedDescription)
                         viewModel.showError = true
                     }
                 }
@@ -597,21 +597,21 @@ struct FileContentView: View {
 
         Divider()
 
-        Button("Copy") { viewModel.copySelected() }
-        Button("Cut") { viewModel.cutSelected() }
-        Button("Paste") { viewModel.paste() }
-        Button("Paste as Symbolic Link") { viewModel.pasteSymbolicLink() }
+        Button(localized("Copy")) { viewModel.copySelected() }
+        Button(localized("Cut")) { viewModel.cutSelected() }
+        Button(localized("Paste")) { viewModel.paste() }
+        Button(localized("Paste as Symbolic Link")) { viewModel.pasteSymbolicLink() }
             .disabled(!viewModel.canPasteSymbolicLink)
 
         Divider()
 
         if appState.showDualPane {
-            Button("Copy to Other Pane") { appState.copyToOtherPane() }
-            Button("Move to Other Pane") { appState.moveToOtherPane() }
+            Button(localized("Copy to Other Pane")) { appState.copyToOtherPane() }
+            Button(localized("Move to Other Pane")) { appState.moveToOtherPane() }
             Divider()
         }
 
-        Button(viewModel.effectiveSelection.count > 1 ? "Batch Rename…" : "Rename…") {
+        Button(viewModel.effectiveSelection.count > 1 ? localized("Batch Rename…") : localized("Rename…")) {
             if viewModel.effectiveSelection.count > 1 {
                 appState.openBatchRename()
             } else {
@@ -619,35 +619,35 @@ struct FileContentView: View {
             }
         }
         if viewModel.canRestoreFromTrash {
-            Button("Put Back") { viewModel.restoreSelectedFromTrash() }
+            Button(localized("Put Back")) { viewModel.restoreSelectedFromTrash() }
         } else {
-            Button("Move to Trash") { viewModel.trashSelected() }
+            Button(localized("Move to Trash")) { viewModel.trashSelected() }
         }
-        Button("Delete Immediately…") { viewModel.deleteSelectedPermanently() }
+        Button(localized("Delete Immediately…")) { viewModel.deleteSelectedPermanently() }
 
         ApplicationAttributesMenu(items: viewModel.effectiveSelection, viewModel: viewModel)
 
         Divider()
 
-        Button("Compress") { viewModel.compressSelected() }
+        Button(localized("Compress")) { viewModel.compressSelected() }
         if viewModel.canDecompress(file) {
-            Button("Decompress") { viewModel.decompressFile(file) }
+            Button(localized("Decompress")) { viewModel.decompressFile(file) }
         }
 
         if viewModel.effectiveSelection.contains(where: \.isNCMFile) {
             let ncmFiles = viewModel.effectiveSelection.filter(\.isNCMFile)
             Divider()
-            Button("Dump Music (\(ncmFiles.count))") { viewModel.dumpNCMFiles(ncmFiles) }
+            Button(localized("Dump Music (%@)", ncmFiles.count)) { viewModel.dumpNCMFiles(ncmFiles) }
         }
 
         if viewModel.effectiveSelection.contains(where: \.isEditableMetadata) {
             Divider()
-            Menu("Metadata") {
-                Button("Edit\u{2026}") { appState.openMetadataEditor() }
+            Menu(localized("Metadata")) {
+                Button(localized("Edit…")) { appState.openMetadataEditor() }
                     .keyboardShortcut("i", modifiers: .command)
                 if viewModel.effectiveSelection.contains(where: \.isEditableImage) {
                     Divider()
-                    Button("Strip GPS & Personal Info\u{2026}") {
+                    Button(localized("Strip GPS & Personal Info…")) {
                         appState.stripPrivacyMetadata()
                     }
                 }
@@ -656,16 +656,16 @@ struct FileContentView: View {
 
         Divider()
 
-        Button("Copy Path") {
+        Button(localized("Copy Path")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(file.url.path, forType: .string)
         }
 
-        Button("Show in Finder") {
+        Button(localized("Show in Finder")) {
             NSWorkspace.shared.activateFileViewerSelecting([file.url])
         }
 
-        Button("Share…") {
+        Button(localized("Share…")) {
             let urls = viewModel.effectiveSelection.map(\.url)
             guard !urls.isEmpty else { return }
             let picker = NSSharingServicePicker(items: urls)
@@ -677,27 +677,27 @@ struct FileContentView: View {
 
         if file.isDirectory && file.containsNCMFiles {
             Divider()
-            Button("Dump Music") { viewModel.dumpNCMFilesInFolder(file) }
+            Button(localized("Dump Music")) { viewModel.dumpNCMFilesInFolder(file) }
         }
 
         if file.isDirectory {
             Divider()
-            Button("Open in New Tab") {
+            Button(localized("Open in New Tab")) {
                 let pane = appState.activePane == .left ? appState.leftPane : appState.rightPane
                 pane.addTab(url: file.url)
             }
             if appState.showDualPane {
-                Button("Open in Other Pane") {
+                Button(localized("Open in Other Pane")) {
                     appState.inactivePaneState.activeTab.navigateTo(file.url)
                 }
             }
             Divider()
             if SettingsManager.shared.isUserFavorite(file.url) {
-                Button("Remove from Favorites") {
+                Button(localized("Remove from Favorites")) {
                     SettingsManager.shared.removeFavorite(file.url)
                 }
             } else {
-                Button("Add to Favorites") {
+                Button(localized("Add to Favorites")) {
                     SettingsManager.shared.addFavorite(file.url)
                 }
             }
@@ -706,25 +706,25 @@ struct FileContentView: View {
 
     @ViewBuilder
     private var directoryContextMenu: some View {
-        Button("New Folder") { viewModel.createNewFolder() }
-        Button("New File") { viewModel.createNewFile() }
+        Button(localized("New Folder")) { viewModel.createNewFolder() }
+        Button(localized("New File")) { viewModel.createNewFile() }
         Divider()
-        Button("Paste") { viewModel.paste() }
-        Button("Paste as Symbolic Link") { viewModel.pasteSymbolicLink() }
+        Button(localized("Paste")) { viewModel.paste() }
+        Button(localized("Paste as Symbolic Link")) { viewModel.pasteSymbolicLink() }
             .disabled(!viewModel.canPasteSymbolicLink)
         Divider()
-        Button("Refresh") { viewModel.loadFiles() }
-        Button("Open in Finder") {
+        Button(localized("Refresh")) { viewModel.loadFiles() }
+        Button(localized("Open in Finder")) {
             NSWorkspace.shared.open(viewModel.currentURL)
         }
-        Button("Open Terminal Here") {
+        Button(localized("Open Terminal Here")) {
             openTerminal(at: viewModel.currentURL)
         }
         // Cheap check (early-exits at 2 matches). URL list is materialised
         // only when the user actually picks the menu item.
         if directoryHasMultiplePreviewable() {
             Divider()
-            Button("Auto Preview") {
+            Button(localized("Auto Preview")) {
                 let folderAutoFiles = viewModel.files
                     .filter { !$0.isDirectory || $0.isPackage }
                     .map(\.url)
@@ -738,16 +738,16 @@ struct FileContentView: View {
         }
         Divider()
         if SettingsManager.shared.isUserFavorite(viewModel.currentURL) {
-            Button("Remove from Favorites") {
+            Button(localized("Remove from Favorites")) {
                 SettingsManager.shared.removeFavorite(viewModel.currentURL)
             }
         } else {
-            Button("Add to Favorites") {
+            Button(localized("Add to Favorites")) {
                 SettingsManager.shared.addFavorite(viewModel.currentURL)
             }
         }
         Divider()
-        Toggle("Show Hidden Files", isOn: Binding(
+        Toggle(localized("Show Hidden Files"), isOn: Binding(
             get: { viewModel.showHiddenFiles },
             set: { viewModel.showHiddenFiles = $0; viewModel.loadFiles() }
         ))
@@ -969,7 +969,7 @@ struct FileListRow: View, @MainActor Equatable {
                     .frame(width: 18, height: 18)
 
                 if isRenaming {
-                    TextField("Name", text: $renameText, onCommit: onCommitRename)
+                    TextField(localized("Name"), text: $renameText, onCommit: onCommitRename)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
                         .focused($isRenameFocused)
@@ -1581,7 +1581,7 @@ private struct ApplicationAttributesMenu: View {
     var body: some View {
         if ApplicationAttributes.canClear(items) {
             Divider()
-            Button("Clear Extended Attributes\u{2026}") {
+            Button(localized("Clear Extended Attributes…")) {
                 viewModel.clearApplicationAttributes(items)
             }
             .disabled(viewModel.fileMutationStatus != nil)

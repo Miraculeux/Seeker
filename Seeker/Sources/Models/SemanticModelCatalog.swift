@@ -8,7 +8,8 @@ struct SemanticModelDescriptor: Identifiable, Hashable, Sendable {
 
     let id: String
     let displayName: String
-    let detail: String
+    let detailKey: String
+    var detail: String { localized(detailKey) }
     let imageSize: Int
     let availability: Availability
     let assets: [SemanticModelAsset]
@@ -18,7 +19,7 @@ struct SemanticModelDescriptor: Identifiable, Hashable, Sendable {
     static let mobileCLIPS0 = SemanticModelDescriptor(
         id: "mobileclip-s0-fp16",
         displayName: "MobileCLIP-S0 (Core ML FP16)",
-        detail: "Smallest and fastest · English optimized",
+        detailKey: "Smallest and fastest · English optimized",
         imageSize: 256,
         availability: .downloadable,
         assets: Self.mobileCLIPAssets(
@@ -37,7 +38,7 @@ struct SemanticModelDescriptor: Identifiable, Hashable, Sendable {
     static let mobileCLIPS2 = SemanticModelDescriptor(
         id: "mobileclip-s2-fp16",
         displayName: "MobileCLIP-S2 (Core ML FP16)",
-        detail: "Faster alternative · English optimized",
+        detailKey: "Faster alternative · English optimized",
         imageSize: 256,
         availability: .downloadable,
         assets: Self.mobileCLIPAssets(
@@ -56,7 +57,7 @@ struct SemanticModelDescriptor: Identifiable, Hashable, Sendable {
     static let sigLIP2Base = SemanticModelDescriptor(
         id: "siglip2-base-patch16-256-coreml-int8",
         displayName: "SigLIP 2 Base Multilingual (Core ML 8-bit)",
-        detail: "Recommended for search and comparison · multilingual · about 356 MB",
+        detailKey: "Recommended for search and comparison · multilingual · about 356 MB",
         imageSize: 256,
         availability: .downloadable,
         assets: [
@@ -164,9 +165,9 @@ enum SemanticModelDownloadSource: String, CaseIterable, Identifiable, Sendable {
 
     var displayName: String {
         switch self {
-        case .modelScope: return "ModelScope / CN Mirror"
+        case .modelScope: return localized("ModelScope / CN Mirror")
         case .huggingFace: return "Hugging Face"
-        case .custom: return "Custom Mirror"
+        case .custom: return localized("Custom Mirror")
         }
     }
 

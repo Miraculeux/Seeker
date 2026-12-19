@@ -224,7 +224,7 @@ final class MediaPerformanceTests: XCTestCase {
         XCTAssertEqual(parsed.id3Tag, tag)
         let info = try XCTUnwrap(FileInfoView.nativeMediaInfo(tech: parsed.techInfo, metadata: MediaMetadata()))
         XCTAssertNil(info.duration)
-        XCTAssertEqual(info.channels, "Stereo")
+        XCTAssertEqual(info.channels, localized("Stereo"))
         try DSFFile.write(url: url, entries: tags, cover: nil)
         let updated = try read(url)
         XCTAssertEqual(updated.suffix(payload.count), payload)

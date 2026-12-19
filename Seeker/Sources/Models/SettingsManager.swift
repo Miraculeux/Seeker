@@ -13,7 +13,7 @@ enum InterfaceStyle: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .macOS: return "macOS"
-        case .windowsExplorer: return "Windows Explorer"
+        case .windowsExplorer: return localized("Windows Explorer")
         }
     }
 }
@@ -27,9 +27,9 @@ enum ColumnID: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .size: return "Size"
-        case .modified: return "Date Modified"
-        case .kind: return "Kind"
+        case .size: return localized("Size")
+        case .modified: return localized("Date Modified")
+        case .kind: return localized("Kind")
         }
     }
 }
@@ -71,28 +71,28 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .openFile: return "Open File"
-        case .newFolder: return "New Folder"
-        case .newFile: return "New File"
-        case .moveToTrash: return "Move to Trash"
-        case .rename: return "Rename"
-        case .copyToOtherPane: return "Copy to Other Pane"
-        case .moveToOtherPane: return "Move to Other Pane"
-        case .goBack: return "Back"
-        case .goForward: return "Forward"
-        case .enclosingFolder: return "Enclosing Folder"
-        case .goHome: return "Home"
-        case .goDesktop: return "Desktop"
-        case .goDownloads: return "Downloads"
-        case .goToFolder: return "Go to Folder…"
-        case .toggleFavorites: return "Toggle Favorites"
-        case .toggleDualPane: return "Toggle Dual Pane"
-        case .listView: return "List View"
-        case .iconView: return "Icon View"
-        case .columnView: return "Column View"
-        case .toggleHiddenFiles: return "Show/Hide Hidden Files"
-        case .newTab: return "New Tab"
-        case .closeTab: return "Close Tab"
+        case .openFile: return localized("Open File")
+        case .newFolder: return localized("New Folder")
+        case .newFile: return localized("New File")
+        case .moveToTrash: return localized("Move to Trash")
+        case .rename: return localized("Rename")
+        case .copyToOtherPane: return localized("Copy to Other Pane")
+        case .moveToOtherPane: return localized("Move to Other Pane")
+        case .goBack: return localized("Back")
+        case .goForward: return localized("Forward")
+        case .enclosingFolder: return localized("Enclosing Folder")
+        case .goHome: return localized("Home")
+        case .goDesktop: return localized("Desktop")
+        case .goDownloads: return localized("Downloads")
+        case .goToFolder: return localized("Go to Folder…")
+        case .toggleFavorites: return localized("Toggle Favorites")
+        case .toggleDualPane: return localized("Toggle Dual Pane")
+        case .listView: return localized("List View")
+        case .iconView: return localized("Icon View")
+        case .columnView: return localized("Column View")
+        case .toggleHiddenFiles: return localized("Show/Hide Hidden Files")
+        case .newTab: return localized("New Tab")
+        case .closeTab: return localized("Close Tab")
         }
     }
 
@@ -173,7 +173,7 @@ struct KeyShortcut: Codable, Hashable {
         case "↓", "downarrow": return "↓"
         case "←", "leftarrow": return "←"
         case "→", "rightarrow": return "→"
-        case " ", "space": return "Space"
+        case " ", "space": return localized("Space")
         case "⇥", "tab": return "⇥"
         case "⎋", "escape": return "⎋"
         default: return key.uppercased()
@@ -418,13 +418,13 @@ final class SettingsManager {
         var errorDescription: String? {
             switch self {
             case .invalidExtension:
-                return "Could not determine the file type for this extension."
+                return localized("Could not determine the file type for this extension.")
             case .changeInProgress:
-                return "Another default application change is still in progress. Please try again after it finishes."
+                return localized("Another default application change is still in progress. Please try again after it finishes.")
             case .noOriginalApplication:
-                return "This file type had no default application to restore. Choose a replacement in Finder’s Get Info window."
+                return localized("This file type had no default application to restore. Choose a replacement in Finder’s Get Info window.")
             case .verificationFailed:
-                return "macOS did not apply the requested default application. The saved settings have not been changed."
+                return localized("macOS did not apply the requested default application. The saved settings have not been changed.")
             }
         }
     }

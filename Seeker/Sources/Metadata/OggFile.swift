@@ -4,7 +4,7 @@ struct OggFile {
     enum ReadError: LocalizedError {
         case unsupportedCodec
 
-        var errorDescription: String? { "No Ogg Vorbis or Opus stream found." }
+        var errorDescription: String? { localized("No Ogg Vorbis or Opus stream found.") }
     }
 
     let metadata: MediaMetadata

@@ -76,9 +76,9 @@ struct SimilarImageSearchView: View {
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 38, height: 38)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Find Visually Similar Images")
+                Text(localized("Find Visually Similar Images"))
                     .font(.system(size: 14, weight: .semibold))
-                Text("Reference: \(referenceURL.lastPathComponent)")
+                Text(localized("Reference: %@", referenceURL.lastPathComponent))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
@@ -99,7 +99,7 @@ struct SimilarImageSearchView: View {
                 .onChange(of: useSemanticModel) { _, value in
                     SettingsManager.shared.useSemanticImageComparison = value
                 }
-                .help("Include semantic similarity from the selected Core ML model")
+                .help(localized("Include semantic similarity from the selected Core ML model"))
             if useSemanticModel {
                 Picker("", selection: $semanticModelID) {
                     ForEach(SemanticModelDescriptor.all.filter { $0.availability == .downloadable }) { model in
@@ -124,7 +124,7 @@ struct SimilarImageSearchView: View {
                         SettingsManager.shared.semanticDownloadSource = value
                     }
                     if downloadSource == .custom {
-                        TextField("Mirror URL", text: $customDownloadURL)
+                        TextField(localized("Mirror URL"), text: $customDownloadURL)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 150)
                             .onChange(of: customDownloadURL) { _, value in
@@ -135,7 +135,7 @@ struct SimilarImageSearchView: View {
                         switch modelManager.state {
                         case .downloading, .compiling:
                             ProgressView().controlSize(.small)
-                            Button("Cancel") { modelManager.cancelInstall() }
+                            Button(localized("Cancel")) { modelManager.cancelInstall() }
                         case .failed(let message):
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundColor(.red)
@@ -153,7 +153,7 @@ struct SimilarImageSearchView: View {
             Button {
                 compare()
             } label: {
-                Label(status == .done ? "Find Again" : "Find", systemImage: "photo.stack")
+                Label(status == .done ? localized("Find Again") : localized("Find"), systemImage: "photo.stack")
             }
             .buttonStyle(.borderedProminent)
             .disabled(isComparing || !semanticModelIsReady)
@@ -169,43 +169,43 @@ struct SimilarImageSearchView: View {
         case .ready:
             placeholder(
                 icon: "photo.on.rectangle.angled",
-                title: "Choose a target folder, then compare",
-                detail: "Images directly inside the folder will be ranked by visual similarity."
+                title: localized("Choose a target folder, then compare"),
+                detail: localized("Images directly inside the folder will be ranked by visual similarity.")
             )
         case .comparing(let total):
             VStack(spacing: 12) {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(width: 300)
-                Text(total > 0 ? "Comparing \(total) images" : "Finding images")
+                Text(total > 0 ? localized("Comparing %@ images", total) : localized("Finding images"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .monospacedDigit()
-                Button("Cancel") { cancelComparison() }
+                Button(localized("Cancel")) { cancelComparison() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .done:
             if scoredResults.isEmpty {
                 placeholder(
                     icon: "photo.badge.exclamationmark",
-                    title: "No comparable images found",
-                    detail: "The target folder contains no other images Vision could analyze."
+                    title: localized("No comparable images found"),
+                    detail: localized("The target folder contains no other images Vision could analyze.")
                 )
             } else {
                 TriageExplorerPanel(
                     fixedURLs: filteredResults.map(\.url),
-                    emptyMessage: "No images meet the threshold",
+                    emptyMessage: localized("No images meet the threshold"),
                     subtitles: scoreSubtitles,
                     allowsIconView: true,
                     usesFloatingQuickLook: true,
                     similarityThreshold: $minimumSimilarity,
                     similarityTotalCount: scoredResults.count,
-                    footerStatusText: "\(filteredResults.count) images, most similar first",
+                    footerStatusText: localized("%@ images, most similar first", filteredResults.count),
                     onDeleted: removeResult
                 )
             }
         case .failed(let message):
-            placeholder(icon: "exclamationmark.triangle", title: "Comparison failed", detail: message)
+            placeholder(icon: "exclamationmark.triangle", title: localized("Comparison failed"), detail: message)
         }
     }
 
@@ -220,7 +220,7 @@ struct SimilarImageSearchView: View {
         Dictionary(uniqueKeysWithValues: filteredResults.map { result in
             let match = result.match
             return (result.url, String(
-                format: "%.0f%% · Vision %.0f%% · pHash %.0f%% · Shape %.0f%%",
+                format: localized("%.0f%% · Vision %.0f%% · pHash %.0f%% · Shape %.0f%%"),
                 match.similarity * 100,
                 match.visionSimilarity * 100,
                 match.pHashSimilarity * 100,
@@ -240,7 +240,7 @@ struct SimilarImageSearchView: View {
     }
 
     private var downloadButton: some View {
-        Button("Download") {
+        Button(localized("Download")) {
             modelManager.install(
                 selectedSemanticModel,
                 source: downloadSource,

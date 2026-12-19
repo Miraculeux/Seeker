@@ -199,7 +199,7 @@ final class MediaMetadataServiceTests: XCTestCase {
         XCTAssertEqual(info.year, "2026")
         XCTAssertEqual(info.duration, "1:05")
         XCTAssertEqual(info.audioCodec, "Vorbis")
-        XCTAssertEqual(info.channels, "Stereo")
+        XCTAssertEqual(info.channels, localized("Stereo"))
         XCTAssertEqual(info.sampleRate, "44.1 kHz")
         XCTAssertEqual(info.audioBitrate, "8 kbps")
     }

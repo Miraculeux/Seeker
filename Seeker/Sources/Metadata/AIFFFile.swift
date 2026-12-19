@@ -16,8 +16,8 @@ enum AIFFError: Error, LocalizedError {
     case truncated
     var errorDescription: String? {
         switch self {
-        case .notAIFF:    return "File is not a valid AIFF/AIFC container"
-        case .truncated:  return "AIFF file is truncated"
+        case .notAIFF:    return localized("File is not a valid AIFF/AIFC container")
+        case .truncated:  return localized("AIFF file is truncated")
         }
     }
 }

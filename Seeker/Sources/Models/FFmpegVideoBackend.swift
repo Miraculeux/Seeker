@@ -47,18 +47,18 @@ struct FFmpegVideoBackend: Sendable {
         var errorDescription: String? {
             switch self {
             case .missingTools(let nativeFailure):
-                let detail = nativeFailure.map { "\nThe macOS decoder also failed: \($0)" } ?? ""
-                return "This video needs FFmpeg. Seeker could not find both ffmpeg and ffprobe. If Homebrew is installed, run:\n\nbrew install ffmpeg\n\nThen click Generate Again. Seeker checks PATH, /opt/homebrew/bin, /usr/local/bin, /opt/local/bin, ~/.local/bin and ~/bin.\(detail)"
+                let detail = nativeFailure.map { localized("\nThe macOS decoder also failed: %@", $0) } ?? ""
+                return localized("This video needs FFmpeg. Seeker could not find both ffmpeg and ffprobe. If Homebrew is installed, run:\n\nbrew install ffmpeg\n\nThen click Generate Again. Seeker checks PATH, /opt/homebrew/bin, /usr/local/bin, /opt/local/bin, ~/.local/bin and ~/bin.%@", detail)
             case .commandFailed(let tool, let status, let detail):
-                return "\(tool) failed (exit \(status)): \(detail)"
+                return localized("%@ failed (exit %@): %@", tool, status, detail)
             case .timedOut(let tool):
-                return "\(tool) exceeded the time limit. Check the video and try again."
+                return localized("%@ exceeded the time limit. Check the video and try again.", tool)
             case .invalidMetadata:
-                return "FFprobe did not report a valid duration and readable video stream."
+                return localized("FFprobe did not report a valid duration and readable video stream.")
             case .invalidImage:
-                return "FFmpeg did not produce a readable video frame."
+                return localized("FFmpeg did not produce a readable video frame.")
             case .invalidTimestamp:
-                return "FFmpeg did not report a valid timestamp for the extracted frame."
+                return localized("FFmpeg did not report a valid timestamp for the extracted frame.")
             }
         }
     }
@@ -188,7 +188,7 @@ enum FFmpegProcess {
                     let detail = String(decoding: output.stderr.suffix(4096), as: UTF8.self)
                     throw FFmpegVideoBackend.BackendError.commandFailed(
                         tool: executable.lastPathComponent, status: process.terminationStatus,
-                        detail: detail.isEmpty ? "No diagnostic output was provided." : detail
+                        detail: detail.isEmpty ? localized("No diagnostic output was provided.") : detail
                     )
                 }
                 return output

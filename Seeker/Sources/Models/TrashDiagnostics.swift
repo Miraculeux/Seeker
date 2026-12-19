@@ -28,7 +28,18 @@ struct TrashDiagnostic: Sendable {
 enum TrashDiagnostics {
     struct Listing: Sendable {
         var urls: [URL] = []
-        var errors: [String] = []
+        var rootErrors: [(root: URL, error: any Error)] = []
+        var volumeError: (any Error)?
+
+        var errors: [String] {
+            var messages = rootErrors.map {
+                localized("Could not read Trash at %@: %@", $0.root.path, $0.error.localizedDescription)
+            }
+            if let volumeError {
+                messages.append(localized("Could not locate external Trash folders: %@", volumeError.localizedDescription))
+            }
+            return messages
+        }
     }
 
     static func isTrashLocation(_ url: URL) -> Bool {
@@ -77,7 +88,7 @@ enum TrashDiagnostics {
             var result = listing(roots: [
                 FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
             ])
-            result.errors.append("Could not locate external Trash folders: \(error.localizedDescription)")
+            result.volumeError = error
             return result
         }
     }
@@ -98,7 +109,7 @@ enum TrashDiagnostics {
                 // Volumes with no trashed items need not have a Trash directory yet.
                 continue
             } catch {
-                result.errors.append("Could not read Trash at \(root.path): \(error.localizedDescription)")
+                result.rootErrors.append((root, error))
             }
         }
         return result
@@ -111,7 +122,7 @@ enum TrashDiagnostics {
             .volumeIsReadOnlyKey,
             .volumeNameKey,
         ])
-        let fileSystem = values?.volumeLocalizedFormatDescription ?? "Unknown file system"
+        let fileSystem = values?.volumeLocalizedFormatDescription ?? localized("Unknown file system")
         let volumeName = values?.volumeName ?? volumeURL.lastPathComponent
         let errors = errorChain(error as NSError)
 
@@ -119,19 +130,19 @@ enum TrashDiagnostics {
         let detail: String
         if errors.contains(where: isPermissionError) {
             kind = .permission
-            detail = "Seeker does not have permission to remove this item. Grant Full Disk Access, then try again."
+            detail = localized("Seeker does not have permission to remove this item. Grant Full Disk Access, then try again.")
         } else if values?.volumeIsReadOnly == true || containsPOSIXError(EROFS, in: errors) {
             kind = .readOnly
-            detail = "The volume is mounted read-only. Remount it with write access before emptying Trash."
+            detail = localized("The volume is mounted read-only. Remount it with write access before emptying Trash.")
         } else if containsPOSIXError(EBUSY, in: errors) || containsPOSIXError(ETXTBSY, in: errors) {
             kind = .busy
-            detail = "The item is actively in use. Close apps, Finder previews, and Terminal sessions using this volume, then retry."
+            detail = localized("The item is actively in use. Close apps, Finder previews, and Terminal sessions using this volume, then retry.")
         } else if containsPOSIXError(ENOTEMPTY, in: errors) {
             kind = .fileSystem
             if fileSystem.localizedCaseInsensitiveContains("NTFS") {
-                detail = "The directory reports that it is not empty but its contents cannot be enumerated. The NTFS directory index may be inconsistent. Run First Aid or Windows chkdsk /f; Seeker will not force a filesystem repair."
+                detail = localized("The directory reports that it is not empty but its contents cannot be enumerated. The NTFS directory index may be inconsistent. Run First Aid or Windows chkdsk /f; Seeker will not force a filesystem repair.")
             } else {
-                detail = "The directory reports hidden or inconsistent entries. Run First Aid for this volume before retrying."
+                detail = localized("The directory reports hidden or inconsistent entries. Run First Aid for this volume before retrying.")
             }
         } else {
             kind = .other

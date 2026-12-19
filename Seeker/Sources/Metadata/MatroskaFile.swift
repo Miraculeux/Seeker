@@ -18,8 +18,8 @@ enum MatroskaError: Error, LocalizedError {
     case truncated
     var errorDescription: String? {
         switch self {
-        case .notMatroska: return "File is not a valid Matroska/EBML container"
-        case .truncated:   return "Matroska file is truncated"
+        case .notMatroska: return localized("File is not a valid Matroska/EBML container")
+        case .truncated:   return localized("Matroska file is truncated")
         }
     }
 }

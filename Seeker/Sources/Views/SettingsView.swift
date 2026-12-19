@@ -7,32 +7,32 @@ struct SettingsView: View {
         TabView {
             AppearanceSettingsTab()
                 .tabItem {
-                    Label("Appearance", systemImage: "paintbrush")
+                    Label(localized("Appearance"), systemImage: "paintbrush")
                 }
 
             GeneralSettingsTab()
                 .tabItem {
-                    Label("General", systemImage: "gearshape")
+                    Label(localized("General"), systemImage: "gearshape")
                 }
 
             ColumnsSettingsTab()
                 .tabItem {
-                    Label("Columns", systemImage: "tablecells")
+                    Label(localized("Columns"), systemImage: "tablecells")
                 }
 
             FileTypesSettingsTab()
                 .tabItem {
-                    Label("File Types", systemImage: "doc.badge.gearshape")
+                    Label(localized("File Types"), systemImage: "doc.badge.gearshape")
                 }
 
             SemanticModelSettingsView()
                 .tabItem {
-                    Label("AI Models", systemImage: "brain")
+                    Label(localized("AI Models"), systemImage: "brain")
                 }
 
             ShortcutsSettingsTab()
                 .tabItem {
-                    Label("Shortcuts", systemImage: "keyboard")
+                    Label(localized("Shortcuts"), systemImage: "keyboard")
                 }
         }
         .frame(width: 520, height: 460)
@@ -47,8 +47,8 @@ struct AppearanceSettingsTab: View {
     var body: some View {
         @Bindable var theme = theme
         Form {
-            Section("Interface Style") {
-                Picker("Style", selection: $theme.interfaceStyle) {
+            Section(localized("Interface Style")) {
+                Picker(localized("Style"), selection: $theme.interfaceStyle) {
                     ForEach(InterfaceStyle.allCases) { style in
                         Text(style.label).tag(style)
                     }
@@ -56,22 +56,22 @@ struct AppearanceSettingsTab: View {
                 .pickerStyle(.radioGroup)
 
                 Text(theme.isExplorer
-                     ? "Uses a Windows 11 Explorer-inspired command bar, navigation chrome, sidebar and Details view while preserving native macOS behaviour."
-                     : "Uses Seeker’s native macOS visual style and controls.")
+                     ? localized("Uses a Windows 11 Explorer-inspired command bar, navigation chrome, sidebar and Details view while preserving native macOS behaviour.")
+                     : localized("Uses Seeker’s native macOS visual style and controls."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Explorer Preview") {
+            Section(localized("Explorer Preview")) {
                 HStack(spacing: 10) {
                     Image(systemName: "folder.fill")
                         .foregroundStyle(theme.isExplorer
                             ? Color(red: 0.96, green: 0.72, blue: 0.18)
                             : Color.accentColor)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Documents")
+                        Text(localized("Documents"))
                             .font(.system(size: 12, weight: .medium))
-                        Text("Date modified    Type    Size")
+                        Text(localized("Date modified    Type    Size"))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
@@ -106,7 +106,7 @@ final class VideoSummaryCacheSettingsModel {
         if let bytes {
             return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         }
-        return sizeUnavailable ? "Unavailable" : "Calculating\u{2026}"
+        return sizeUnavailable ? localized("Unavailable") : localized("Calculating…")
     }
 
     func refresh() async {
@@ -120,7 +120,7 @@ final class VideoSummaryCacheSettingsModel {
         } catch {
             bytes = nil
             sizeUnavailable = true
-            errorMessage = "Could not read the video summary cache size: \(error.localizedDescription)"
+            errorMessage = localized("Could not read the video summary cache size: %@", error.localizedDescription)
         }
     }
 
@@ -133,7 +133,7 @@ final class VideoSummaryCacheSettingsModel {
             try await cache.clear()
             await refresh()
         } catch {
-            let message = "Could not clear the video summary cache: \(error.localizedDescription)"
+            let message = localized("Could not clear the video summary cache: %@", error.localizedDescription)
             await refresh()
             errorMessage = message
         }
@@ -161,80 +161,91 @@ struct GeneralSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Navigation") {
-                Toggle("Remember last opened locations", isOn: $rememberLastLocation)
+            Section {
+                Picker(localized("Language"), selection: Binding(
+                    get: { Localization.shared.language },
+                    set: { Localization.shared.setLanguage($0) }
+                )) {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Text(language.label).tag(language)
+                    }
+                }
+            }
+
+            Section(localized("Navigation")) {
+                Toggle(localized("Remember last opened locations"), isOn: $rememberLastLocation)
                     .onChange(of: rememberLastLocation) { _, newValue in
                         SettingsManager.shared.rememberLastLocation = newValue
                     }
-                Text("When enabled, Seeker will restore the folder locations of both explorer panels on next launch.")
+                Text(localized("When enabled, Seeker will restore the folder locations of both explorer panels on next launch."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Folder View Settings") {
-                Toggle("Remember view settings per folder", isOn: $rememberViewPerFolder)
+            Section(localized("Folder View Settings")) {
+                Toggle(localized("Remember view settings per folder"), isOn: $rememberViewPerFolder)
                     .onChange(of: rememberViewPerFolder) { _, newValue in
                         SettingsManager.shared.rememberViewPerFolder = newValue
                     }
-                Picker("Default sort by", selection: $defaultSortOrder) {
+                Picker(localized("Default sort by"), selection: $defaultSortOrder) {
                     ForEach(FileExplorerViewModel.SortOrder.allCases, id: \.self) { order in
-                        Text(order.rawValue).tag(order)
+                        Text(localized(order.rawValue)).tag(order)
                     }
                 }
                 .onChange(of: defaultSortOrder) { _, newValue in
                     SettingsManager.shared.defaultSortOrder = newValue.rawValue
                 }
-                Picker("Default order", selection: $defaultSortAscending) {
-                    Text("Ascending").tag(true)
-                    Text("Descending").tag(false)
+                Picker(localized("Default order"), selection: $defaultSortAscending) {
+                    Text(localized("Ascending")).tag(true)
+                    Text(localized("Descending")).tag(false)
                 }
                 .onChange(of: defaultSortAscending) { _, newValue in
                     SettingsManager.shared.defaultSortAscending = newValue
                 }
-                Picker("Default view", selection: $defaultViewMode) {
+                Picker(localized("Default view"), selection: $defaultViewMode) {
                     ForEach(FileExplorerViewModel.ViewMode.allCases, id: \.self) { mode in
-                        Text(mode.rawValue).tag(mode)
+                        Text(localized(mode.rawValue)).tag(mode)
                     }
                 }
                 .onChange(of: defaultViewMode) { _, newValue in
                     SettingsManager.shared.defaultViewMode = newValue.rawValue
                 }
-                Toggle("Show hidden files by default", isOn: $defaultShowHiddenFiles)
+                Toggle(localized("Show hidden files by default"), isOn: $defaultShowHiddenFiles)
                     .onChange(of: defaultShowHiddenFiles) { _, newValue in
                         SettingsManager.shared.defaultShowHiddenFiles = newValue
                     }
                 HStack {
                     Text(perFolderCount == 0
-                         ? "No folders customised yet."
-                         : "^[\(perFolderCount) folder](inflect: true) customised.")
+                         ? localized("No folders customised yet.")
+                         : localized(perFolderCount == 1 ? "%@ folder customised." : "%@ folders customised.", perFolderCount))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Reset All") {
+                    Button(localized("Reset All")) {
                         DirectoryViewStateStore.shared.removeAll()
                         perFolderCount = DirectoryViewStateStore.shared.count
                     }
                     .controlSize(.small)
                     .disabled(perFolderCount == 0)
                 }
-                Text("Folders you customise remember their own sort order, view mode and hidden-file visibility; every other folder uses the defaults above. Settings are stored in a single file under Application Support that you can delete at any time.")
+                Text(localized("Folders you customise remember their own sort order, view mode and hidden-file visibility; every other folder uses the defaults above. Settings are stored in a single file under Application Support that you can delete at any time."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Display") {
-                Toggle("Show file extensions", isOn: $showFileExtensions)
+            Section(localized("Display")) {
+                Toggle(localized("Show file extensions"), isOn: $showFileExtensions)
                     .onChange(of: showFileExtensions) { _, newValue in
                         SettingsManager.shared.showFileExtensions = newValue
                     }
-                Text("When disabled, file extensions are hidden (e.g. 'photo' instead of 'photo.jpg').")
+                Text(localized("When disabled, file extensions are hidden (e.g. 'photo' instead of 'photo.jpg')."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Quick Look") {
+            Section(localized("Quick Look")) {
                 HStack {
-                    Text("Auto Preview interval")
+                    Text(localized("Auto Preview interval"))
                     Spacer()
                     TextField(
                         "",
@@ -264,14 +275,14 @@ struct GeneralSettingsTab: View {
                     }
                     SettingsManager.shared.autoPreviewInterval = clamped
                 }
-                Text("Seconds between slides when Auto Preview is running through a folder or a multi-selection of files. Type any value (minimum \(String(format: "%.2f", SettingsManager.autoPreviewIntervalMin))s).")
+                Text(localized("Seconds between slides when Auto Preview is running through a folder or a multi-selection of files. Type any value (minimum %@s).", String(format: "%.2f", SettingsManager.autoPreviewIntervalMin)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Text Preview") {
+            Section(localized("Text Preview")) {
                 HStack {
-                    Text("Read limit")
+                    Text(localized("Read limit"))
                     Spacer()
                     TextField(
                         "",
@@ -301,56 +312,56 @@ struct GeneralSettingsTab: View {
                     }
                     SettingsManager.shared.textPreviewByteLimit = Int(clamped) * 1024
                 }
-                Text("Press [ or ] to open the plain-text preview for any file. Only the first \(Int(textPreviewLimitKB)) KB are read so large files open instantly. While the window is open, use the arrow keys to browse files.")
+                Text(localized("Press [ or ] to open the plain-text preview for any file. Only the first %@ KB are read so large files open instantly. While the window is open, use the arrow keys to browse files.", Int(textPreviewLimitKB)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Caches") {
+            Section(localized("Caches")) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Thumbnail Cache")
+                        Text(localized("Thumbnail Cache"))
                         Text(thumbnailCacheSizeLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Reveal in Seeker") {
+                    Button(localized("Reveal in Seeker")) {
                         let cacheURL = DiskThumbnailCache.shared.directoryURL
                         appState.activeExplorer.revealAndSelect(cacheURL)
                         NSApp.activate(ignoringOtherApps: true)
                     }
                     .controlSize(.small)
-                    Button(isClearingCache ? "Clearing\u{2026}" : "Clear Cache") {
+                    Button(isClearingCache ? localized("Clearing…") : localized("Clear Cache")) {
                         clearThumbnailCache()
                     }
                     .controlSize(.small)
                     .disabled(isClearingCache)
                 }
-                Text("Image, PDF and video previews shown in icon view are cached on disk so they don't have to be regenerated on every launch. Clearing this is safe; previews will be re-rendered on demand.")
+                Text(localized("Image, PDF and video previews shown in icon view are cached on disk so they don't have to be regenerated on every launch. Clearing this is safe; previews will be re-rendered on demand."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Video Summary Cache")
+                        Text(localized("Video Summary Cache"))
                         Text(videoSummaryCache.sizeLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Reveal in Seeker") {
+                    Button(localized("Reveal in Seeker")) {
                         appState.activeExplorer.revealAndSelect(videoSummaryCache.directory)
                         NSApp.activate(ignoringOtherApps: true)
                     }
                     .controlSize(.small)
-                    Button(videoSummaryCache.isClearing ? "Clearing\u{2026}" : "Clear Cache") {
+                    Button(videoSummaryCache.isClearing ? localized("Clearing…") : localized("Clear Cache")) {
                         Task { await videoSummaryCache.clear() }
                     }
                     .controlSize(.small)
                     .disabled(videoSummaryCache.isClearing || videoSummaryCache.bytes == 0)
-                    .accessibilityLabel("Clear Video Summary Cache")
+                    .accessibilityLabel(localized("Clear Video Summary Cache"))
                 }
-                Text("Deletes cached video summary frames only, not source videos, exported PNGs or icon-view thumbnails. Open summaries remain visible; new generations can cache frames again.")
+                Text(localized("Deletes cached video summary frames only, not source videos, exported PNGs or icon-view thumbnails. Open summaries remain visible; new generations can cache frames again."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -362,11 +373,11 @@ struct GeneralSettingsTab: View {
         .task {
             await videoSummaryCache.refresh()
         }
-        .alert("Video Summary Cache Error", isPresented: Binding(
+        .alert(localized("Video Summary Cache Error"), isPresented: Binding(
             get: { videoSummaryCache.errorMessage != nil },
             set: { if !$0 { videoSummaryCache.errorMessage = nil } }
         )) {
-            Button("OK") { videoSummaryCache.errorMessage = nil }
+            Button(localized("OK")) { videoSummaryCache.errorMessage = nil }
         } message: {
             Text(videoSummaryCache.errorMessage ?? "")
         }
@@ -379,7 +390,7 @@ struct GeneralSettingsTab: View {
         if let bytes = thumbnailCacheBytes {
             return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         }
-        return "Calculating\u{2026}"
+        return localized("Calculating…")
     }
 
     private func refreshThumbnailCacheSize() async {
@@ -416,12 +427,12 @@ struct ColumnsSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("List View Columns") {
+            Section(localized("List View Columns")) {
                 HStack {
                     Toggle("", isOn: .constant(true))
                         .labelsHidden()
                         .disabled(true)
-                    Text("Name")
+                    Text(localized("Name"))
                     Spacer()
                     Image(systemName: "lock.fill")
                         .font(.caption2)
@@ -467,7 +478,7 @@ struct ColumnsSettingsTab: View {
                     }
                 }
 
-                Text("Use arrows to reorder columns. Name is always first.")
+                Text(localized("Use arrows to reorder columns. Name is always first."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -494,9 +505,9 @@ struct FileTypesSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Always Open With") {
+            Section(localized("Always Open With")) {
                 if mappings.isEmpty {
-                    Text("No file types configured. Right-click a file and choose “Always Open With” to set a default app for that file type.")
+                    Text(localized("No file types configured. Right-click a file and choose “Always Open With” to set a default app for that file type."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -517,30 +528,30 @@ struct FileTypesSettingsTab: View {
                                 Image(systemName: "pencil")
                             }
                             .buttonStyle(.borderless)
-                            .help("Change app")
+                            .help(localized("Change app"))
                             Button {
                                 updateDefaultApp(nil, for: mapping.ext)
                             } label: {
                                 Image(systemName: "trash")
                             }
                             .buttonStyle(.borderless)
-                            .help("Restore previous system default")
+                            .help(localized("Restore previous system default"))
                         }
                     }
                 }
 
-                Text("New choices change the macOS default application, including Finder. Extensions sharing a file type change together. Remove restores the previous default unless it has since been changed outside Seeker. Old Seeker-only choices must be selected again to apply system-wide.")
+                Text(localized("New choices change the macOS default application, including Finder. Extensions sharing a file type change together. Remove restores the previous default unless it has since been changed outside Seeker. Old Seeker-only choices must be selected again to apply system-wide."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .onAppear { reload() }
-        .alert("Default Application Error", isPresented: Binding(
+        .alert(localized("Default Application Error"), isPresented: Binding(
             get: { defaultAppError != nil },
             set: { if !$0 { defaultAppError = nil } }
         )) {
-            Button("OK") { defaultAppError = nil }
+            Button(localized("OK")) { defaultAppError = nil }
         } message: {
             Text(defaultAppError ?? "")
         }
@@ -599,23 +610,23 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
         }
     }
 
-    private static let reservedShortcuts: [(shortcut: KeyShortcut, label: String)] = [
-        (KeyShortcut(key: ",", modifiers: [.command]), "Settings"),
-        (KeyShortcut(key: "q", modifiers: [.command]), "Quit"),
-        (KeyShortcut(key: "h", modifiers: [.command]), "Hide App"),
-        (KeyShortcut(key: "h", modifiers: [.command, .option]), "Hide Others"),
-        (KeyShortcut(key: "m", modifiers: [.command]), "Minimize"),
-        (KeyShortcut(key: "c", modifiers: [.command]), "Copy"),
-        (KeyShortcut(key: "v", modifiers: [.command]), "Paste"),
-        (KeyShortcut(key: "x", modifiers: [.command]), "Cut"),
-        (KeyShortcut(key: "a", modifiers: [.command]), "Select All"),
-        (KeyShortcut(key: "z", modifiers: [.command]), "Undo"),
-        (KeyShortcut(key: "z", modifiers: [.command, .shift]), "Redo"),
-        (KeyShortcut(key: "n", modifiers: [.command]), "New Window"),
-        (KeyShortcut(key: "f", modifiers: [.command]), "Find"),
-        (KeyShortcut(key: "p", modifiers: [.command]), "Print"),
-        (KeyShortcut(key: "r", modifiers: [.command]), "Refresh"),
-    ]
+    private static var reservedShortcuts: [(shortcut: KeyShortcut, label: String)] { [
+        (KeyShortcut(key: ",", modifiers: [.command]), localized("Settings")),
+        (KeyShortcut(key: "q", modifiers: [.command]), localized("Quit")),
+        (KeyShortcut(key: "h", modifiers: [.command]), localized("Hide App")),
+        (KeyShortcut(key: "h", modifiers: [.command, .option]), localized("Hide Others")),
+        (KeyShortcut(key: "m", modifiers: [.command]), localized("Minimize")),
+        (KeyShortcut(key: "c", modifiers: [.command]), localized("Copy")),
+        (KeyShortcut(key: "v", modifiers: [.command]), localized("Paste")),
+        (KeyShortcut(key: "x", modifiers: [.command]), localized("Cut")),
+        (KeyShortcut(key: "a", modifiers: [.command]), localized("Select All")),
+        (KeyShortcut(key: "z", modifiers: [.command]), localized("Undo")),
+        (KeyShortcut(key: "z", modifiers: [.command, .shift]), localized("Redo")),
+        (KeyShortcut(key: "n", modifiers: [.command]), localized("New Window")),
+        (KeyShortcut(key: "f", modifiers: [.command]), localized("Find")),
+        (KeyShortcut(key: "p", modifiers: [.command]), localized("Print")),
+        (KeyShortcut(key: "r", modifiers: [.command]), localized("Refresh")),
+    ] }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -624,7 +635,7 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
-                TextField("Search shortcuts…", text: $searchText)
+                TextField(localized("Search shortcuts…"), text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                 if !searchText.isEmpty {
@@ -651,7 +662,7 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
                         let actions = filteredActions.filter { $0.category == category }
                         if !actions.isEmpty {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(category.rawValue.uppercased())
+                                Text(localized(category.rawValue).uppercased())
                                     .font(.system(size: 9, weight: .bold, design: .rounded))
                                     .foregroundColor(.secondary.opacity(0.6))
                                     .tracking(0.5)
@@ -670,7 +681,7 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
                                                 recordingAction = nil
                                                 ShortcutRecorderNSView.isRecordingShortcut = false
                                                 ShortcutRecorderNSView.activeRecorder = nil
-                                                conflictMessage = "\"\(newShortcut.displayString)\" is reserved by the system for \"\(reserved.label)\". Choose a different shortcut."
+                                                conflictMessage = localized("\"%@\" is reserved by the system for \"%@\". Choose a different shortcut.", newShortcut.displayString, reserved.label)
                                                 conflictAlert = true
                                                 return
                                             }
@@ -679,7 +690,7 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
                                                 recordingAction = nil
                                                 ShortcutRecorderNSView.isRecordingShortcut = false
                                                 ShortcutRecorderNSView.activeRecorder = nil
-                                                conflictMessage = "\"\(newShortcut.displayString)\" is already used by \"\(conflict.key.label)\". Choose a different shortcut."
+                                                conflictMessage = localized("\"%@\" is already used by \"%@\". Choose a different shortcut.", newShortcut.displayString, conflict.key.label)
                                                 conflictAlert = true
                                                 return
                                             }
@@ -715,7 +726,7 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
 
             // Footer
             HStack {
-                Button("Reset All to Defaults") {
+                Button(localized("Reset All to Defaults")) {
                     SettingsManager.shared.resetAllShortcuts()
                     for action in ShortcutAction.allCases {
                         shortcuts[action] = action.defaultShortcut
@@ -728,8 +739,8 @@ struct ShortcutsSettingsTab: View {    @State private var shortcuts: [ShortcutAc
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
-        .alert("Shortcut Conflict", isPresented: $conflictAlert) {
-            Button("OK", role: .cancel) { }
+        .alert(localized("Shortcut Conflict"), isPresented: $conflictAlert) {
+            Button(localized("OK"), role: .cancel) { }
         } message: {
             Text(conflictMessage)
         }
@@ -783,7 +794,7 @@ struct ShortcutRow: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("Reset to default")
+                    .help(localized("Reset to default"))
                 }
             }
         }
@@ -821,7 +832,7 @@ class ShortcutRecorderNSView: NSView {
     var onCancel: (() -> Void)?
 
     private let label: NSTextField = {
-        let tf = NSTextField(labelWithString: "Type shortcut…")
+        let tf = NSTextField(labelWithString: localized("Type shortcut…"))
         tf.font = .systemFont(ofSize: 11, weight: .medium)
         tf.textColor = .secondaryLabelColor
         tf.alignment = .center

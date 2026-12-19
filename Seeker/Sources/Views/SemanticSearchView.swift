@@ -136,7 +136,7 @@ struct SearchDirectoryTree: View {
             HStack(spacing: 7) {
                 Image(systemName: "folder.fill")
                     .foregroundStyle(.secondary)
-                Text("Folders")
+                Text(localized("Folders"))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
             }
@@ -282,9 +282,9 @@ struct SemanticSearchView: View {
                 .font(.system(size: 18))
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Semantic Search")
+                Text(localized("Semantic Search"))
                     .font(.system(size: 14, weight: .semibold))
-                Text("Find images by natural-language meaning")
+                Text(localized("Find images by natural-language meaning"))
                     .font(.system(size: 10))
                     .foregroundColor(.secondary)
             }
@@ -299,7 +299,7 @@ struct SemanticSearchView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundColor(.secondary)
-            TextField("Describe the image to find", text: $query)
+            TextField(localized("Describe the image to find"), text: $query)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { search() }
             Picker("", selection: $modelID) {
@@ -325,14 +325,14 @@ struct SemanticSearchView: View {
                     SettingsManager.shared.semanticDownloadSource = value
                 }
                 if downloadSource == .custom {
-                    TextField("Mirror URL", text: $customDownloadURL)
+                    TextField(localized("Mirror URL"), text: $customDownloadURL)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 150)
                         .onChange(of: customDownloadURL) { _, value in
                             SettingsManager.shared.semanticCustomDownloadURL = value
                         }
                 }
-                Button("Download") {
+                Button(localized("Download")) {
                     modelManager.install(
                         selectedModel,
                         source: downloadSource,
@@ -340,7 +340,7 @@ struct SemanticSearchView: View {
                     )
                 }
             }
-            Button("Find") { search() }
+            Button(localized("Find")) { search() }
                 .buttonStyle(.borderedProminent)
                 .disabled(
                     query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -355,7 +355,7 @@ struct SemanticSearchView: View {
 
     private var optionsBar: some View {
         HStack(spacing: 12) {
-            Toggle("Subfolders", isOn: $searchesSubfolders)
+            Toggle(localized("Subfolders"), isOn: $searchesSubfolders)
                 .toggleStyle(.checkbox)
                 .onChange(of: searchesSubfolders) { _, value in
                     SettingsManager.shared.semanticSearchSubfolders = value
@@ -365,9 +365,9 @@ struct SemanticSearchView: View {
                 .onChange(of: usesOCR) { _, value in
                     SettingsManager.shared.semanticSearchOCR = value
                 }
-                .help("Include text recognized inside screenshots and documents")
+                .help(localized("Include text recognized inside screenshots and documents"))
             Divider().frame(height: 16)
-            Text("Minimum relevance")
+            Text(localized("Minimum relevance"))
                 .font(.system(size: 10, weight: .medium))
             Slider(value: $minimumRelevance, in: 0.25...0.95, step: 0.05)
                 .controlSize(.mini)
@@ -379,8 +379,8 @@ struct SemanticSearchView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
                 .frame(width: 34, alignment: .trailing)
-            Picker("Top", selection: $resultLimit) {
-                ForEach([10, 25, 50, 100], id: \.self) { Text("Top \($0)").tag($0) }
+            Picker(localized("Top"), selection: $resultLimit) {
+                ForEach([10, 25, 50, 100], id: \.self) { Text(localized("Top %@", $0)).tag($0) }
             }
             .labelsHidden()
             .controlSize(.small)
@@ -389,7 +389,7 @@ struct SemanticSearchView: View {
                 SettingsManager.shared.semanticSearchResultLimit = value
             }
             if case .done = status {
-                Text("\(visibleResults.count) of \(results.count)")
+                Text(localized("%@ of %@", visibleResults.count, results.count))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -406,40 +406,40 @@ struct SemanticSearchView: View {
         switch status {
         case .ready:
             if case .downloading(let progress, let file) = modelManager.state {
-                progressView(title: "Downloading \(file)", progress: progress, canCancelModelInstall: true)
+                progressView(title: localized("Downloading %@", file), progress: progress, canCancelModelInstall: true)
             } else if case .compiling = modelManager.state {
-                progressView(title: "Compiling Core ML model", progress: nil, canCancelModelInstall: true)
+                progressView(title: localized("Compiling Core ML model"), progress: nil, canCancelModelInstall: true)
             } else if case .failed(let message) = modelManager.state {
-                placeholder(icon: "exclamationmark.triangle", title: "Model download failed", detail: message)
+                placeholder(icon: "exclamationmark.triangle", title: localized("Model download failed"), detail: message)
             } else {
                 placeholder(
                     icon: "text.magnifyingglass",
-                    title: "Search by meaning",
-                    detail: "Try descriptions such as “jasmine flowers”, “a dog running”, or “海边日落”. SigLIP 2 is recommended for multilingual queries."
+                    title: localized("Search by meaning"),
+                    detail: localized("Try descriptions such as “jasmine flowers”, “a dog running”, or “海边日落”. SigLIP 2 is recommended for multilingual queries.")
                 )
             }
         case .searching(let total):
-            progressView(title: "Analyzing \(total) images", progress: nil)
+            progressView(title: localized("Analyzing %@ images", total), progress: nil)
         case .done:
             if visibleResults.isEmpty {
-                placeholder(icon: "photo.badge.exclamationmark", title: "No images found", detail: "Try a broader description or another folder.")
+                placeholder(icon: "photo.badge.exclamationmark", title: localized("No images found"), detail: localized("Try a broader description or another folder."))
             } else {
                 TriageExplorerPanel(
                     fixedURLs: visibleResults.map(\.url),
-                    emptyMessage: "No images found",
+                    emptyMessage: localized("No images found"),
                     subtitles: Dictionary(uniqueKeysWithValues: visibleResults.map {
-                        let vision = $0.visionMatched ? " · Vision person match" : ""
-                        let ocr = $0.ocrMatched ? " · OCR match" : ""
-                        return ($0.url, String(format: "Relevance %.0f%%%@%@", $0.relevance * 100, vision, ocr))
+                        let vision = $0.visionMatched ? localized(" · Vision person match") : ""
+                        let ocr = $0.ocrMatched ? localized(" · OCR match") : ""
+                        return ($0.url, String(format: localized("Relevance %.0f%%%@%@"), $0.relevance * 100, vision, ocr))
                     }),
                     allowsIconView: true,
                     usesFloatingQuickLook: true,
-                    footerStatusText: "\(visibleResults.count) images, best semantic match first",
+                    footerStatusText: localized("%@ images, best semantic match first", visibleResults.count),
                     onDeleted: { excludedURLs.insert($0) }
                 )
             }
         case .failed(let message):
-            placeholder(icon: "exclamationmark.triangle", title: "Search failed", detail: message)
+            placeholder(icon: "exclamationmark.triangle", title: localized("Search failed"), detail: message)
         }
     }
 
@@ -461,9 +461,9 @@ struct SemanticSearchView: View {
             }
             Text(title).font(.system(size: 11)).foregroundColor(.secondary)
             if isSearching {
-                Button("Cancel") { cancelSearch() }
+                Button(localized("Cancel")) { cancelSearch() }
             } else if canCancelModelInstall {
-                Button("Cancel") { modelManager.cancelInstall() }
+                Button(localized("Cancel")) { modelManager.cancelInstall() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -18,6 +18,8 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
     private var scrollView: NSScrollView?
     private(set) var isVisible: Bool = false
     private var currentURL: URL?
+    private var previewMessage: Preview?
+    private var truncatedSizes: (total: String, shown: String)?
     private var loadTask: Task<Void, Never>?
     private var loadGeneration: UInt64 = 0
 
@@ -46,21 +48,47 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
 
     // MARK: Text loading
 
+    struct Preview: Sendable {
+        enum Content: Sendable {
+            case file(String), empty, directory, openFailed(String), readFailed(String)
+        }
+
+        let content: Content
+        let truncated: Bool
+        let totalBytes: Int
+
+        var text: String {
+            switch content {
+            case .file(let text): text
+            case .empty: localized("[Empty file]")
+            case .directory: localized("[This folder cannot be previewed as text]")
+            case .openFailed(let name): localized("[Unable to open file: %@]", name)
+            case .readFailed(let name): localized("[Unable to read file: %@]", name)
+            }
+        }
+    }
+
+    func refreshLanguage() {
+        if let truncatedSizes {
+            infoLabel?.stringValue = localized("%@ · Showing only the first %@", truncatedSizes.total, truncatedSizes.shown)
+        }
+        if let previewMessage { textView?.string = previewMessage.text }
+    }
+
     /// Read up to the configured byte limit and decode into text. Returns
     /// the decoded string plus whether the file was truncated and the
     /// total file size in bytes.
-    nonisolated static func loadText(from url: URL, limit: Int) throws
-        -> (text: String, truncated: Bool, totalBytes: Int) {
+    nonisolated static func loadText(from url: URL, limit: Int) throws -> Preview {
         try Task.checkCancellation()
         // Directories can't be read as text.
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
-            return ("〔这是一个文件夹，无法作为文本预览〕", false, 0)
+            return Preview(content: .directory, truncated: false, totalBytes: 0)
         }
 
         try Task.checkCancellation()
         guard let handle = try? FileHandle(forReadingFrom: url) else {
-            return ("〔无法打开文件：\(url.lastPathComponent)〕", false, 0)
+            return Preview(content: .openFailed(url.lastPathComponent), truncated: false, totalBytes: 0)
         }
         defer { try? handle.close() }
 
@@ -77,19 +105,18 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            return ("〔无法读取文件：\(url.lastPathComponent)〕", false, totalBytes)
+            return Preview(content: .readFailed(url.lastPathComponent), truncated: false, totalBytes: totalBytes)
         }
         try Task.checkCancellation()
         let truncated = data.count < totalBytes
-        return (try Self.decode(data), truncated, totalBytes)
+        return Preview(content: data.isEmpty ? .empty : .file(try Self.decode(data)),
+                       truncated: truncated, totalBytes: totalBytes)
     }
 
     /// Decode raw bytes into a String, trying a few common encodings. Reads
     /// may cut a multi-byte character in half at the byte limit, so each
     /// encoding is retried after dropping up to a few trailing bytes.
     private nonisolated static func decode(_ data: Data) throws -> String {
-        if data.isEmpty { return "〔空文件〕" }
-
         let gb18030 = String.Encoding(rawValue:
             CFStringConvertEncodingToNSStringEncoding(
                 CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
@@ -115,9 +142,10 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
         let generation = loadGeneration
         let limit = SettingsManager.shared.textPreviewByteLimit
         currentURL = url
+        previewMessage = nil
         panel?.title = url.lastPathComponent
         textView?.string = ""
-        updateOverlay(url: url, truncated: false, totalBytes: 0)
+        updateOverlay(url: url, limit: nil, totalBytes: 0)
         loadTask = Task { [weak self] in
             do {
                 let result = try await BackgroundWork.run {
@@ -125,9 +153,13 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
                 }
                 guard !Task.isCancelled, let self,
                       self.loadGeneration == generation, self.currentURL == url else { return }
-                self.textView?.string = result.text
+                if case .file(let text) = result.content {
+                    self.textView?.string = text
+                } else {
+                    self.previewMessage = result
+                }
                 self.textView?.scroll(NSPoint.zero)
-                self.updateOverlay(url: url, truncated: result.truncated, totalBytes: result.totalBytes)
+                self.updateOverlay(url: url, limit: result.truncated ? limit : nil, totalBytes: result.totalBytes)
                 self.loadTask = nil
             } catch {
                 // Cancellation must not replace a newer preview or reopen a closed one.
@@ -235,6 +267,8 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
         loadGeneration &+= 1
         isVisible = false
         currentURL = nil
+        previewMessage = nil
+        truncatedSizes = nil
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.12
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -300,22 +334,22 @@ class TextPreviewPanelController: NSObject, NSWindowDelegate {
         self.infoLabel = info
     }
 
-    private func updateOverlay(url: URL, truncated: Bool, totalBytes: Int) {
+    private func updateOverlay(url: URL, limit: Int?, totalBytes: Int) {
         nameLabel?.stringValue = url.lastPathComponent
+        truncatedSizes = nil
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         if totalBytes > 0 {
             let sizeText = formatter.string(fromByteCount: Int64(totalBytes))
-            if truncated {
-                let limitText = formatter.string(
-                    fromByteCount: Int64(SettingsManager.shared.textPreviewByteLimit))
-                infoLabel?.stringValue = "\(sizeText) · 仅显示前 \(limitText)"
+            if let limit {
+                truncatedSizes = (sizeText, formatter.string(fromByteCount: Int64(limit)))
             } else {
                 infoLabel?.stringValue = sizeText
             }
         } else {
             infoLabel?.stringValue = ""
         }
+        refreshLanguage()
         infoLabel?.isHidden = (infoLabel?.stringValue.isEmpty ?? true)
     }
 }

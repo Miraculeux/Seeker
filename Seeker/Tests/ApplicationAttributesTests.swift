@@ -101,7 +101,7 @@ final class ApplicationAttributesTests: XCTestCase {
         defer { model.cancelLoading() }
         model.clearApplicationAttributes([])
         XCTAssertTrue(model.showError)
-        XCTAssertEqual(model.errorMessage, "Select one or more application bundles.")
+        XCTAssertEqual(model.errorMessage, localized("Select one or more application bundles."))
         XCTAssertNil(model.fileMutationStatus)
     }
 

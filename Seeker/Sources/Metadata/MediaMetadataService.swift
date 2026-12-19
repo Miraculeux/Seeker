@@ -93,7 +93,7 @@ enum MediaMetadataService {
             }
             throw NSError(domain: "MediaMetadataService", code: 1,
                 userInfo: [NSLocalizedDescriptionKey:
-                    "Unsupported format: .\(url.pathExtension)"])
+                    localized("Unsupported format: .%@", url.pathExtension)])
         }
     }
 
@@ -116,11 +116,11 @@ enum MediaMetadataService {
             if readOnlyExtensions.contains(url.pathExtension.lowercased()) {
                 throw NSError(domain: "MediaMetadataService", code: 3,
                     userInfo: [NSLocalizedDescriptionKey:
-                        "Tags for .\(url.pathExtension) are read-only in Seeker."])
+                        localized("Tags for .%@ are read-only in Seeker.", url.pathExtension)])
             }
             throw NSError(domain: "MediaMetadataService", code: 2,
                 userInfo: [NSLocalizedDescriptionKey:
-                    "Writing tags for .\(url.pathExtension) is not supported."])
+                    localized("Writing tags for .%@ is not supported.", url.pathExtension)])
         }
     }
 

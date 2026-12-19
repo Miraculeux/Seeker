@@ -25,10 +25,10 @@ enum FlacError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notFlac: return "Not a FLAC file (missing fLaC marker)"
-        case .truncated: return "FLAC file is truncated"
-        case .invalidVorbisComment: return "Malformed Vorbis comment block"
-        case .writeFailed(let s): return "FLAC write failed: \(s)"
+        case .notFlac: return localized("Not a FLAC file (missing fLaC marker)")
+        case .truncated: return localized("FLAC file is truncated")
+        case .invalidVorbisComment: return localized("Malformed Vorbis comment block")
+        case .writeFailed(let s): return localized("FLAC write failed: %@", s)
         }
     }
 }
